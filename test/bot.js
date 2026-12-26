@@ -1,0 +1,37 @@
+// Paste into the page (or load through a test runner). Plays the real game code with no rendering, as fast as it can.
+window.bot = function (opts = {}) {
+  const A = window.__ahimsaka, skill = opts.skill ?? 1, max = opts.max ?? 700, log = { hits: [], maps: new Set(), hind: new Set(), pw: {} }; window.__manual = true; A.start(); let t = 0, gear = 2, wait = 0; const dt = 1 / 60;
+  const st = { ...A.S.power };
+  while (t < max && (A.mode === 'run' || (opts.finale && A.mode === 'fin'))) {
+    const S = A.S; t += dt; wait -= dt; if (opts.god) S.gear = 2;
+    const horizon = S.v * .95 + 4, near = A.ents.filter(e => !e.gone && e.d > S.D - 1 && e.d - S.D < horizon);
+    if (A.mode === 'run' && wait <= 0) {
+      const row = S.rows.find(r => r.d > S.D + .8), f = A.fingers.filter(f => f.d > S.D + 2 && f.d - S.D < horizon && f.y < 4), blocked = l => near.some(e => e.lane === l && (e.kind === 'tall'));
+      let want = row && row.d - S.D < horizon ? row.safe : S.lane; if (f.length && Math.random() < skill) { const l = Math.round(f[0].x / A.LANE); if (!blocked(l)) want = l; }
+      if (S.power.iddhi > 1 ) { const g = A.fingers.find(f => f.d > S.D + 1 && f.y > 4); if (g) want = Math.round(g.x / A.LANE); }
+      if (want !== S.lane) { const n = S.lane + Math.sign(want - S.lane); if (!near.some(e => e.lane === n && Math.abs(e.d - S.D) < 2.2)) { A.act(want < S.lane ? 'l' : 'r'); wait = .1; } }
+      const e = near.filter(e => e.lane === S.lane).sort((a, b) => a.d - b.d)[0]; if (e) { const tt = (e.d - S.D) / S.v; if (e.id === 'shade' && e.d - S.D < 6) A.act('s'); else if (e.kind === 'low' && tt < .36 && tt > .1) A.act('u'); else if (e.kind === 'high' && tt < .3) A.act('d'); }
+    }
+    A.advance(dt); if (S.gear < gear) log.hits.push([Math.round(S.D), (S.dead?.id) || (A.ents.find(e => e.hit)?.id)]); gear = S.gear; if (S.hind) log.hind.add(S.hind.id); for (const k in S.power) if (S.power[k] > 0) log.pw[k] = 1;
+  }
+  const S = A.S; window.__manual = !!opts.hold; return JSON.stringify({ t: Math.round(t), mode: A.mode, D: Math.round(S.D), v: +S.v.toFixed(1), fingers: S.fingers, score: Math.round(S.score), chain: S.best, dead: S.dead?.id, hits: log.hits, hind: [...log.hind], pw: Object.keys(log.pw), stage: S.fin?.stage });
+};
+// Is there always a way through? Checks that the monk's lane is never blocked.
+window.fairness = function (seconds = 400) {
+  const A = window.__ahimsaka; window.__manual = true; A.start(); let bad = 0, rows = new Set(), clip = 0; for (let i = 0; i < seconds * 60; i++) { const S = A.S; S.gear = 2; S.inv = 1; A.advance(1 / 60); if (A.mode !== 'run') break;
+    for (const r of S.rows) if (!rows.has(r)) { rows.add(r); const inRow = A.ents.filter(e => Math.abs(e.d - r.d) < 2 && !e.run); if (!r.full && inRow.some(e => e.lane === r.safe)) bad++; if (inRow.length === 3 && !inRow.some(e => e.kind !== 'tall')) bad++; }
+    for (const e of A.ents) if (!e.gone && !r_full(S, e) && Math.abs(e.d - S.D - S.gap) < e.depth && Math.abs(S.bx - e.lane * A.LANE) < 1.15 && !e.clip) { e.clip = 1; clip++; } }
+  window.__manual = false; return JSON.stringify({ rows: rows.size, blockedSafeLanes: bad, monkTouchedObstacle: clip, D: Math.round(A.S.D) }); function r_full(S, e) { return S.rows.some(r => r.full && Math.abs(r.d - e.d) < 2); }
+};
+// Jump to a place and hold still there, to look at it. i: 0 to 4 for the maps, 5 for Jetavana.
+window.look = function (i, secs = 4, more = {}) {
+  const A = window.__ahimsaka; if (window._maps) { window._maps.forEach((m, k) => { A.MAPS[k] = m; }); window._maps = null; } window.__manual = true; A.start(); const S = A.S; S.D = i * 420 + 40; S.nextChunk = Math.floor(S.D / 30) * 30 - 30; S.nextRow = S.D + 30; S.lotusD = S.D + 8; S.row = 20; S.nextHind = 1e9; S.nextPower = 22; S.v = 18; Object.assign(S, more);
+  if (i === 5) { const M = A.MAPS.slice(); for (let k = 0; k < 5; k++) A.MAPS[k] = { ...A.JETAVANA, low: M[k].low, high: M[k].high, tall: M[k].tall, mover: M[k].mover }; window._maps = M; }
+  for (let t = 0; t < secs * 60; t++) { S.gear = 2; S.inv = 1; A.advance(1 / 60); } S.inv = 0; A.hero.root.visible = true; A.advance(1 / 600); A.render(); return A.renderer.info.render.calls + ' calls, ' + A.renderer.info.render.triangles + ' tris';
+};
+// Close-up of the next finger on the road.
+window.closeup = function (dist = 1.5) { const A = window.__ahimsaka, f = A.fingers.find(f => f.d > A.S.D + 6), z = A.S.D - f.d; A.cam.position.set(f.x, f.y + dist * .4, z + dist); A.cam.lookAt(f.x, f.y, z); A.cam.updateMatrixWorld(); A.render(); };
+// Milliseconds a frame really takes, waiting for the graphics card each time.
+window.cost = function (n = 40) { const A = window.__ahimsaka, gl = A.renderer.getContext(), px = new Uint8Array(4), one = () => { A.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; one(); const t = performance.now(); for (let i = 0; i < n; i++) one(); return +((performance.now() - t) / n).toFixed(1); };
+// Size of the shapes held in memory, in MB, and how many separate things are drawn.
+window.memory3d = function () { const A = window.__ahimsaka, seen = new Set(); let b = 0; const add = o => o.traverse(m => { const g = m.geometry; if (!g || seen.has(g)) return; seen.add(g); for (const a of [...Object.values(g.attributes), g.index]) if (a) b += a.array.byteLength; }); add(A.scene); for (const M of [...A.MAPS, A.JETAVANA]) for (const v of M._p?.variants || []) if (v) add(v); return +(b / 1048576).toFixed(1); };

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ahimsaka</title>
+<meta name="claude:search" content="Ahimsaka, a 3D endless runner in the style of Temple Run and Subway Surfers, seen from behind the runner. Ahimsaka (Angulimala, Finger Garland) chases the Buddha, who walks calmly ahead and is never caught. Jump, slide and change lanes through Takkasila, Kosala, Jalini Forest, Savatthi and Avici, collect 999 fingers, use power-ups from Buddhist lore, and win by stopping.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0f0a">
+<!--CSS-->
+</head>
+<body>
+<canvas id="c" aria-label="The game"></canvas>
+<div id="veil"></div>
+
+<div id="hud" hidden>
+  <div id="garland"><div class="row"><b id="fingers">0</b><span>of 999 fingers</span></div><div class="thread"><i id="threadFill"></i></div><div id="gear"></div></div>
+  <div id="score"><b id="scoreN">0</b><span id="mult"></span></div>
+  <div id="powers"></div>
+</div>
+<div id="place"></div>
+<div id="toast"><b></b><span></span></div>
+<div id="say"></div>
+<div id="pop"></div>
+<div id="cap"><b></b><span></span></div>
+<button id="rage" hidden aria-label="Lohitapāṇi, the bloody-handed: cut down everything for a few seconds"><kbd>E</kbd></button>
+<div id="teach"><kbd></kbd><span></span></div>
+<div id="still"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle id="ring" cx="60" cy="60" r="52"/></svg><p id="stillText"></p></div>
+
+<main id="menu" class="screen">
+  <h1>Ahimsaka</h1>
+  <p id="intro"></p>
+  <div class="btns"><button id="run" class="main">Run</button><button id="how">How to play</button></div>
+  <p id="best"></p>
+</main>
+
+<section id="howto" class="screen" hidden>
+  <h2>How to play</h2>
+  <dl>
+    <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Change lane. On a phone, swipe.</dd>
+    <dt><kbd>↑</kbd></dt><dd>Jump over low things.</dd>
+    <dt><kbd>↓</kbd></dt><dd>Slide under hanging things. In the air, drop fast.</dd>
+    <dt><kbd>Space</kbd></dt><dd>Swing the sword at Māra’s shades and anything breakable. On a phone, tap.</dd>
+    <dt><kbd>E</kbd></dt><dd>Lohitapāṇi, “bloody-handed”. Collect fingers to fill the ring, then cut down everything on every lane for a few seconds. On a phone, tap the ring.</dd>
+    <dt><kbd>P</kbd><kbd>M</kbd></dt><dd>Pause, and sound on or off.</dd>
+  </dl>
+  <p>The monk always walks the safe lane, and lotuses open where he steps. The fingers mostly lie where it is dangerous. You need 999 of them. You can take two hits, and the third ends the run.</p>
+  <div class="btns"><button id="howBack" class="main">Back</button></div>
+</section>
+
+<section id="over" class="screen" hidden>
+  <h2 id="overTitle"></h2>
+  <p id="overText"></p>
+  <table><tbody>
+    <tr><th>Fingers</th><td id="oF"></td></tr><tr><th>Distance</th><td id="oD"></td></tr>
+    <tr><th>Longest chain</th><td id="oC"></td></tr><tr><th>Score</th><td id="oS"></td></tr>
+  </tbody></table>
+  <p id="newBest"></p>
+  <div class="btns"><button id="again" class="main">Run again</button><button id="toMenu">Menu</button></div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <h2>Paused</h2>
+  <p>Even here, he is still walking.</p>
+  <p id="fps" hidden></p>
+  <div class="btns"><button id="resume" class="main">Keep running</button><button id="quit">Quit to menu</button></div>
+</section>
+<button id="snd" aria-pressed="true">Sound on</button>
+<!--JS-->
+</body>
+</html>
