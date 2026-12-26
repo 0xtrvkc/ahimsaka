@@ -1,6 +1,6 @@
 // Bundles everything into one file, Ahimsaka.html, that opens with a double-click.
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 
@@ -19,6 +19,8 @@ async function bundle() {
 }
 const html = await bundle();
 console.log(`${OUT}: ${(html.length / 1024).toFixed(0)} KB`);
+// for web hosts: the same page as the site's front page
+if (process.argv.includes('--site')) { mkdirSync('public', { recursive: true }); writeFileSync('public/index.html', html); }
 if (process.argv.includes('--serve')) {
   createServer(async (q, r) => {
     try { const h = (await bundle()) + (q.url.includes("bot") ? `<script>${readFileSync("test/bot.js", "utf8")}</script>` : ""); r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); r.end(h); }

@@ -21,6 +21,8 @@ Left and right to change lane, up to jump, down to slide, Space to swing the swo
     npm run dev      # http://localhost:5186, rebuilds on refresh
     npm run build    # writes Ahimsaka.html
 
+On Vercel, import the repo and deploy. `vercel.json` already has the settings.
+
 | File | What is in it |
 |---|---|
 | `src/builder.js` | Shape builder and the photo-textured surfaces |
