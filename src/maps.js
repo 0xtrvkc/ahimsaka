@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, raise, solidMat, roadMat, canvasTex, thrift, PHONE } from './builder.js';
+import { STREET } from './lighter.js';
 import { Garden, planted } from './plants.js';
 import { townsfolk } from './characters.js';
 export const CHUNK = 30, ROAD = 7.4;
@@ -186,7 +187,7 @@ export function mapData(M, v) {
   const b = new Builder(M.id.length * 100 + v * 17 + 5), r = b.r, G = new Garden(b); thrift.on = PHONE; M.build(b, v, G);
   // a low, uneven kerb of field stones
   for (const s of SIDES) for (let z = -15; z < 15;) { const l = .5 + r() * .8, c = new THREE.Color(M.ground).offsetHSL((r() - .5) * .02, 0, (r() - .5) * .09); b.box(c.getHex(), [s * (ROAD / 2 + .14 + (r() - .5) * .07), .02 + r() * .05, z + l / 2], [.26 + r() * .12, .2, l - .05], [(r() - .5) * .08, (r() - .5) * .14, (r() - .5) * .14], { m: 'rock' }); z += l; }
-  const side = v === 1 ? 1 : -1, z = 14 - 6 * (v === 1), X = M.id === 'jetavana' ? 8.6 : 5.35, t = v % M.signs.length; signPost(b, side, z, X); thrift.on = false; return { b: b.data(), g: G.data(), folk: G.folk || [], side, z, X, t };
+  const side = v === 1 ? 1 : -1, z = 14 - 6 * (v === 1), X = M.id === 'jetavana' ? 8.6 : 5.35, t = v % M.signs.length; signPost(b, side, z, X); thrift.on = false; return { b: b.data(STREET), g: G.data(), folk: G.folk || [], side, z, X, t };
 }
 export function prepMap(M, v, d) {
   const p = base(M); if (p.variants[v]) return p; const { b, g, folk, side, z, X, t } = d || mapData(M, v), mesh = raise(b), sg = sign(M.signs[t], ...M.paper).clone(); sg.position.set(side * X, 2.15, z + .01); mesh.add(sg);

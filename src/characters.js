@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, charMat, metalMat, canvasTex, bodyMat, photo, PHONE } from './builder.js';
+import { BODY } from './lighter.js';
 import { unpack, inflate, Person } from './people.js';
 import peopleBin from './pack/people.bin';
 import crowdBin from './pack/crowd.bin';
@@ -37,7 +38,7 @@ export function makeCrow() {
 const P2 = Math.PI / 2;
 
 // ---------- people: real bodies and recorded movement. Their files face +z; the game runs toward -z, so each is turned around once. ----------
-const D3 = unpack(await inflate(peopleBin)), CROWD = unpack(await inflate(crowdBin));
+const SIZE = PHONE ? BODY : null, D3 = unpack(await inflate(peopleBin), SIZE), CROWD = unpack(await inflate(crowdBin), SIZE);
 const hairTex = photo(hairPic), eyeMat = bodyMat('plain', { map: photo(eyePic), roughness: .12 }, { bump: 0, rim: 0 }), hairMat = bodyMat('hair', { map: hairTex, alphaTest: .42, side: 2, roughness: .42 }, { bump: 0, rim: .7 });
 /** Something held or worn: sits at point p of a bone, with its +y along `up` and its +z as near `front` as it can be. */
 function wear(P, bone, p, up, front) { const g = new THREE.Group(), i = P.D.bones.findIndex(x => x[0] === bone), h = P.sk.heads[i], y = V(...up).normalize(), x = V().crossVectors(y, V(...front)).normalize(); g.position.set(p[0] - h[0], p[1] - h[1], p[2] - h[2]); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y))); P.bone[bone].add(g); return g; }
@@ -147,7 +148,7 @@ const crowdMat = bodyMat('crowd', { map: photo(crowdPic), alphaTest: .42, side: 
 /** Someone by the road, with a simpler body that takes over far away. */
 export const townsfolk = name => { const l = new THREE.LOD(); for (const [tag, d] of [['', 0], ['far', PHONE ? 22 : 34]]) { const m = new THREE.Mesh(CROWD.mesh[name + tag], crowdMat); m.castShadow = !tag; m.receiveShadow = true; l.addLevel(m, d); } return l; };
 // Villagers who throw things at the monk. Four moments of one throw share their points, and the graphics card melts one into the next.
-const THROWERS = unpack(await inflate(throwBin)), throwerGeo = {};
+const THROWERS = unpack(await inflate(throwBin), SIZE), throwerGeo = {};
 export function makeThrower(name) {
   const g = throwerGeo[name] ||= (() => { const l = [0, 1, 2, 3].map(i => THROWERS.mesh[name + i]), b = l[0]; b.morphAttributes.position = l.map(x => x.attributes.position); b.morphAttributes.normal = l.map(x => x.attributes.normal); b.morphTargetsRelative = false; return b; })();
   const m = new THREE.Mesh(g, crowdMat); m.castShadow = true; m.receiveShadow = true; m.userData.hands = THROWERS.hands[name]; return m;
@@ -160,7 +161,7 @@ export function poseThrower(m, t, out) {
 export function makeMother() { const g = new THREE.Group(), m = townsfolk('mother0'), b = new Builder(21); m.rotation.y = .5; g.add(m); return g; }
 
 // Four-legged animals that run at the player. They face +z, toward the camera.
-export const BEAST = unpack(await inflate(beastBin));
+export const BEAST = unpack(await inflate(beastBin), SIZE);
 const coat = {};
 export function makeBeast(kind) {
   const root = new THREE.Group(), body = joint(root, 0, 0, 0), B = {}, all = BEAST.sk[kind], list = all.map(([n, par, h]) => { const o = new THREE.Bone(), p = par ? all.find(x => x[0] === par)[2] : [0, 0, 0]; o.position.set(h[0] - p[0], h[1] - p[1], h[2] - p[2]); (par ? B[par] : body).add(o); return B[n] = o; }); root.updateMatrixWorld(true);

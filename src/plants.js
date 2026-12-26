@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { bodyMat, photo, PHONE, packed, opened } from './builder.js';
 import { unpack, inflate } from './people.js';
+import { SCAN } from './lighter.js';
 import propsBin from './pack/props.bin';
 import propsPic from './pack/props.webp';
 import leavesPic from './pack/leaves.webp';
 
-const D = unpack(await inflate(propsBin));
+const D = unpack(await inflate(propsBin), PHONE ? SCAN : null);
 export const leafMat = bodyMat('leaf', { map: photo(leavesPic), alphaTest: .4, side: 2, roughness: .62 }, { bump: 0, rim: .25 });
 export const propMat = bodyMat('crowd', { map: photo(propsPic), roughness: .8 }, { bump: 0, rim: .3 });
 // where each picture sits on the leaf sheet: [x, y, w, h], y up
@@ -47,11 +48,12 @@ export class Garden {
 /** far: beyond this many metres only the larger scanned things are drawn. */
 export function planted(d, far) {
   const out = [], list = d.props.map(([id, m, c]) => [id, new THREE.Matrix4().fromArray(m), new THREE.Color(c)]); if (d.leaf) { const m = new THREE.Mesh(opened(d.leaf), leafMat); m.castShadow = m.receiveShadow = true; out.push(m); }
-  if (list.length) { const near = scanned(list); if (far) { const l = new THREE.LOD(), big = list.filter(([, m]) => m.getMaxScaleOnAxis() > .9); l.addLevel(near, 0); l.addLevel(big.length ? scanned(big) : new THREE.Object3D(), far); out.push(l); } else out.push(near); }
+  if (list.length) { const near = scanned(list, far); if (far) { const l = new THREE.LOD(), big = list.filter(([, m]) => m.getMaxScaleOnAxis() > .9); l.addLevel(near, 0); l.addLevel(big.length ? scanned(big, far) : new THREE.Object3D(), far); out.push(l); } else out.push(near); }
   return out;
 }
-function scanned(list) {
-  let n = 0, k = 0; for (const [id] of list) { n += D.mesh[id].attributes.position.count; k += D.mesh[id].index.count; } const P = new Float32Array(n * 3), N = new Int8Array(n * 4), U = new Uint16Array(n * 2), C = new Uint8Array(n * 4), I = n < 65536 ? new Uint16Array(k) : new Uint32Array(k); let o = 0, q = 0; const nm = new THREE.Matrix3();
-      for (const [id, m, c] of list) { const g = D.mesh[id], p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv.array, cc = g.attributes.color.array; nm.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(P, (o + i) * 3); _n.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); N[(o + i) * 4] = _n.x * 127; N[(o + i) * 4 + 1] = _n.y * 127; N[(o + i) * 4 + 2] = _n.z * 127; U[(o + i) * 2] = u[i * 2]; U[(o + i) * 2 + 1] = u[i * 2 + 1]; C[(o + i) * 4] = c.r * 255; C[(o + i) * 4 + 1] = c.g * 255; C[(o + i) * 4 + 2] = c.b * 255; C[(o + i) * 4 + 3] = cc[i * 4 + 3]; } const x = g.index.array; for (let i = 0; i < x.length; i++) I[q++] = x[i] + o; o += p.count; }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, propMat); m.castShadow = m.receiveShadow = true; return m;
+function scanned(list, street) {
+  const LV = PHONE ? [...SCAN[0].map(s => s[1]).slice(street ? 1 : 0), -1] : [0], part = (g, L) => { const l = g.userData.lod; if (!l) return [0, g.index.count]; if (L < 0) return l.s; let i = l.r.length - 1; while (i && L < l.at[i]) i--; return l.r[i]; }; let n = 0, k = 0; for (const [id] of list) { n += D.mesh[id].attributes.position.count; for (const L of LV) k += part(D.mesh[id], L)[1]; } const P = new Float32Array(n * 3), N = new Int8Array(n * 4), U = new Uint16Array(n * 2), C = new Uint8Array(n * 4), I = n < 65536 ? new Uint16Array(k) : new Uint32Array(k); let o = 0, q = 0; const nm = new THREE.Matrix3(), base = [], rs = []; 
+      for (const [id, m, c] of list) { const g = D.mesh[id], p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv.array, cc = g.attributes.color.array; nm.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(P, (o + i) * 3); _n.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); N[(o + i) * 4] = _n.x * 127; N[(o + i) * 4 + 1] = _n.y * 127; N[(o + i) * 4 + 2] = _n.z * 127; U[(o + i) * 2] = u[i * 2]; U[(o + i) * 2 + 1] = u[i * 2 + 1]; C[(o + i) * 4] = c.r * 255; C[(o + i) * 4 + 1] = c.g * 255; C[(o + i) * 4 + 2] = c.b * 255; C[(o + i) * 4 + 3] = cc[i * 4 + 3]; } base.push(o); o += p.count; }
+      for (const L of LV) { const at = q; list.forEach(([id], j) => { const g = D.mesh[id], x = g.index.array, [a, c] = part(g, L); for (let i = a; i < a + c; i++) I[q++] = x[i] + base[j]; }); rs.push([at, q - at]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); if (PHONE) { let half = 0; for (let i = 2; i < P.length; i += 3) half = Math.max(half, Math.abs(P[i])); g.userData.lod = { r: rs.slice(0, -1), at: [0, ...LV.slice(1, -1)], s: rs[rs.length - 1], half }; g.drawRange.count = rs[0][1]; } const m = new THREE.Mesh(g, propMat); m.castShadow = m.receiveShadow = true; return m;
 }

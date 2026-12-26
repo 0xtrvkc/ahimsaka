@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import toneSheet from './scan/tone.webp';
 import bumpSheet from './scan/bump.webp';
+import { lighter, lighten, pickByDistance, STREET, THING } from './lighter.js';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const fract = v => v - Math.floor(v), clamp01 = v => Math.max(0, Math.min(1, v));
@@ -23,6 +24,7 @@ function guess(c) {
 // ---------- the shader: three's own lighting, with scans, dirt in corners, worn edges and lamps that shine in the floor ----------
 /** True in the background worker, which shapes things but never draws them. */
 const WORKER = typeof document === 'undefined';
+if (!WORKER) queueMicrotask(() => { if (PHONE) pickByDistance(); });
 const waits = []; export const ready = () => Promise.all(waits);
 function sheet(uri) {
   const n = GRAINS.length, t = new THREE.DataArrayTexture(new Uint8Array(4 * n).fill(128), 1, 1, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; if (WORKER) return t;
@@ -278,14 +280,14 @@ export class Builder {
     return raise(this.data(), mat, shadow);
   }
   /** Everything collected so far as plain arrays, which a worker can hand over. */
-  data() {
-    const cook = (l, solid) => { if (!l.length) return null; const m = mergeGeometries(l), g = weld(m); if (solid) corners(m.attributes.position.array, g.attributes.position.array, g.attributes.normal.array, g.attributes.aWear.array); return packed(g); };
+  data(size = THING) {
+    const cook = (l, solid) => { if (!l.length) return null; const m = mergeGeometries(l), g = weld(m); if (solid) corners(m.attributes.position.array, g.attributes.position.array, g.attributes.normal.array, g.attributes.aWear.array); return packed(g, PHONE && solid && g.index.count > 900 ? size : null); };
     const d = { a: cook(this.parts, true), b: cook(this.glow), fires: this.fires || [] }; this.parts = []; this.glow = []; this.fires = []; return d;
   }
 }
 /** A geometry as plain arrays, and back again. */
-export function packed(g) { g.computeBoundingSphere(); const s = g.boundingSphere; return { at: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]), ix: g.index.array, s: [...s.center.toArray(), s.radius] }; }
-export function opened(d) { const g = new THREE.BufferGeometry(); for (const [k, a, n, z] of d.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(d.ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...d.s), d.s[3]); return g; }
+export function packed(g, size) { g.computeBoundingSphere(); const s = g.boundingSphere; if (size) lighten(g, size); return { lod: g.userData.lod, at: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]), ix: g.index.array, s: [...s.center.toArray(), s.radius] }; }
+export function opened(d) { const g = new THREE.BufferGeometry(); for (const [k, a, n, z] of d.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(d.ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...d.s), d.s[3]); if (d.lod) { g.userData.lod = d.lod; g.drawRange.count = d.lod.r[0][1]; } return g; }
 export function raise(d, mat = solidMat, shadow = true) {
   const mk = (p, m) => { const me = new THREE.Mesh(opened(p), m); me.castShadow = m !== glowMat && shadow; me.receiveShadow = m !== glowMat; return me; };
   const a = d.a && mk(d.a, mat), b = d.b && mk(d.b, glowMat), fire = d.fires.length && fireMesh(d.fires), out = a || b || fire; if (a && b) a.add(b); if (fire && out !== fire) out.add(fire); return out;
