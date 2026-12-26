@@ -90,6 +90,21 @@ const inHair = c => [CROWD.hair[0] + c[0] * .5, CROWD.hair[1] + c[1] * .5, c[2] 
 function bake(m, H, f) { const G = [], O = []; BONES.forEach(([, par], i) => { const p = par === null ? null : BI[par], pq = p === null ? [0, 0, 0, 1] : G[p]; O[i] = p === null ? add(H.heads[i], f.p) : add(turn(pq, sub(H.heads[i], H.heads[p])), O[p]); G[i] = qmul(pq, f.q[i]); }); const T = m.P.map((p, i) => { let r = [0, 0, 0], n = [0, 0, 0], t = 0; m.W[i].forEach((w, b) => { if (w > .003) { r = add(r, mul(add(turn(G[b], sub(p, H.heads[b])), O[b]), w)); n = add(n, mul(turn(G[b], m.N[i]), w)); t += w; } }); return [mul(r, 1 / (t || 1)), norm(n)]; }); return { ...m, P: T.map(x => x[0]), N: T.map(x => x[1]) }; }
 /** Merges points that sit close together and share a part of the picture: a figure for far down the road. */
 function clump(m, cell) { const id = new Map(), at = [], O = { P: [], N: [], U: [], W: [], C: [], I: [] }, cnt = []; m.P.forEach((p, i) => { const u = m.U[i], k = p.map(v => Math.round(v / cell)).join() + '|' + (u[0] > .95 && u[1] < .05 ? 'e' : (u[0] >= .5) + ',' + (u[1] >= .5)) + '|' + (m.C ? m.C[i].slice(0, 3).map(v => v.toFixed(1)) : ''); let j = id.get(k); if (j === undefined) { id.set(k, j = O.P.length); O.P.push([0, 0, 0]); O.N.push([0, 0, 0]); O.U.push(u); O.W.push(m.W[i]); if (m.C) O.C.push(m.C[i]); cnt.push(0); } O.P[j] = add(O.P[j], p); O.N[j] = add(O.N[j], m.N[i]); cnt[j]++; at.push(j); }); O.P = O.P.map((p, j) => mul(p, 1 / cnt[j])); O.N = O.N.map(n => len(n) > .01 ? norm(n) : [0, 1, 0]); const seen = new Set(); for (let i = 0; i < m.I.length; i += 3) { const t = [0, 1, 2].map(k => at[m.I[i + k]]), key = [...t].sort((a, b) => a - b).join(); if (new Set(t).size < 3 || seen.has(key)) continue; seen.add(key); O.I.push(...t); } if (!m.C) delete O.C; return O; }
+/** Someone throwing a handful of stones, in four moments with the same points, so the game can melt one into the next. Bones: which way each limb points, facing +z. */
+const THROW = [
+  { twist: -.15, lean: .04, side: 0, R: [[-.3, -.9, .25], [.1, .45, .9]], L: [[.3, -.95, .1], [.1, -.8, .55]] },
+  { twist: -.75, lean: -.2, side: .1, R: [[-.9, .45, -.45], [-.2, 1, -.25]], L: [[.25, .05, 1], [0, .25, 1]] },
+  { twist: .25, lean: .22, side: .12, R: [[-.55, .75, .6], [-.1, .7, .8]], L: [[.5, -.7, .3], [.3, -.6, .6]] },
+  { twist: .7, lean: .5, side: .05, R: [[.05, -.55, .85], [.5, -.75, .5]], L: [[.45, -.75, -.45], [.35, -.85, .1]] }];
+function throwing(H, base, robe, o) {
+  const q = base.q.map(() => [0, 0, 0, 1]), G = [], par = BONES.map(([, p]) => p === null ? -1 : BI[p]), own = {}, rest = (a, b) => sub(H.heads[BI[b]], H.heads[BI[a]]);
+  const aim = (b, next, d) => { own[b] = qfrom(next === null ? sub(H.handEnd[b.at(-1)], H.heads[BI[b]]) : rest(b, next), d); };
+  const third = qmul(qaxis([0, 1, 0], o.twist / 3), qmul(qaxis([1, 0, 0], o.lean / 3), qaxis([0, 0, 1], o.side / 3))); for (const b of ['spine1', 'spine2', 'spine3']) q[BI[b]] = third;
+  q[BI.head] = qmul(qaxis([1, 0, 0], -o.lean * .7), qaxis([0, 1, 0], -o.twist * .8));
+  for (const s of robe ? ['R'] : ['L', 'R']) { aim('uarm' + s, 'farm' + s, o[s][0]); aim('farm' + s, 'hand' + s, o[s][1]); }
+  const w = robe ? .6 : 1; aim('thighL', 'calfL', [.12, -1, .38 * w]); aim('calfL', 'footL', [.06, -1, -.05]); aim('thighR', 'calfR', [-.14, -1, -.18 * w]); aim('calfR', 'footR', [-.08, -1, -.42 * w]); own.footL = [0, 0, 0, 1]; own.footR = qaxis([1, 0, 0], .25);
+  BONES.forEach(([b], i) => { const p = par[i] < 0 ? [0, 0, 0, 1] : G[par[i]]; if (own[b]) q[i] = qmul([-p[0], -p[1], -p[2], p[3]], own[b]); G[i] = qmul(p, q[i]); }); return { p: [0, 0, 0], q };
+}
 function person(name, o) {
   const H = new Human(DL + '/mh'), male = o.male ? 1 : 0; H.macro({ race: { caucasian: .5, asian: .25, african: .25 }, height: .45, ideal: .6, weight: .5, muscle: .5, ...o, male }); H.fingers('R', [.35, .4, .3], .2); H.fingers('L', [.35, .4, .3], .2); H.finish(); const bf = bodyFaces(H), pieces = [], col = hex(o.cloth), col2 = hex(o.trim), cell = CROWD.cloth, skinCell = male ? CROWD.man : CROWD.woman; let hide;
   if (o.robe) { const { rm, edge, um } = robed(name, H, { hem: o.hem ?? .22, under: .08, width: 2.1, rise: .085, nu: 90, nv: 36, steps: 420 }); pieces.push([rm, cell, col], [edge, cell, col2], [um, cell, col2]); const top = H.heads[BI.uarmR][1] - .24; hide = (p, i) => p[1] < top && p[1] > .3 && ['uarmR', 'farmR', 'wristR', 'handR', 'handL', 'wristL'].reduce((a, b) => a + H.w[i][BI[b]], 0) < .15; }
@@ -99,7 +114,10 @@ function person(name, o) {
   if (o.veil) { const fld = skinField(H.v, bf, .02), nu = 40, nv = 40, w = .95, L = 1.15, z = hd[2] - .03, k = drape({ nu, nv, wrap: false, field: fld, gap: .02, steps: 520, restU: () => w / (nu - 1), restV: () => L / (nv - 1), start: (u, v) => [(u - .5) * w, t + .06, z + .1 - v * L * .95], pin: (u, v) => Math.abs(u - .5) < .1 && Math.abs(v - .09) < .05 ? [(u - .5) * w * .9, t + .022 - Math.abs(u - .5) * .1, z + .1 - v * L * .95] : null }); pieces.push([facing(cloth(k, H, ids(bf), { spread: .1, smooth: 4 }), [0, 0, z]), cell, hex(o.veil)]); }
   if (male && o.beard) pieces.push([piece(H, BEARD + '/rehmanpolanski_beard_viking/rehmanpolanski_beard_viking.mhclo'), inHair(SHEET.beard), o.grey ? [5, 5, 5] : [1, 1, 1]]);
   pieces.push([piece(H, DL + '/mhsys/eyebrows/eyebrow010/eyebrow010.mhclo'), inHair(SHEET.brow)]); const skinM = toMesh(H.v, H.w, H.uv, bf.filter(f => !f.v.every(i => hide(H.v[i], i))));
-  pieces.push([eyes(H), [.96, 0, .04, .04]]); const cut = (skin, part, least) => [[simplify({ ...skinM, src: undefined }, skin, w => 1 + 25 * w[BI.head]), skinCell], ...pieces.map(([m, c, k]) => [m.I.length > least * 3 ? simplify({ ...m, src: undefined }, Math.max(least, m.I.length / 3 * part)) : m, c, k])], all = cut(o.tris || 3800, .3, 900);
+  pieces.push([eyes(H), [.96, 0, .04, .04]]); const cut = (skin, part, least) => [[simplify({ ...skinM, src: undefined }, skin, w => 1 + 25 * w[BI.head]), skinCell], ...pieces.map(([m, c, k]) => [m.I.length > least * 3 ? simplify({ ...m, src: undefined }, Math.max(least, m.I.length / 3 * part)) : m, c, k])], all = o.throws ? cut(o.tris, .1, 260) : cut(o.tris || 3800, .3, 900);
+  if (o.throws) { const all4 = join(...all), done = THROW.map(t => bake(all4, H, throwing(H, { q: BONES }, o.robe, t))), lo = Math.min(...done.flatMap(m => m.P.map(p => p[1]))); P.head.hands ||= {}; 
+    const hand = m => { const id = all4.W.map((w, i) => i).filter(i => all4.W[i][BI.handR] > .8); return mul(id.reduce((a, i) => add(a, m.P[i]), [0, 0, 0]), 1 / id.length).map((v, k) => v - (k === 1 ? lo : 0)); }; P.head.hands[name] = done.map(hand);
+    shade([done[0]], [done[0]], 20, .3); done.forEach((j, n) => { j.P = j.P.map(p => [p[0], p[1] - lo, p[2]]); if (!n) j.C = j.C.map((c, q) => [Math.min(1, c[0]), Math.min(1, c[1]), Math.min(1, c[2]), j.A[q]]); P.mesh(name + n, n ? { P: j.P, N: j.N, I: [] } : j, false); }); console.log(name, done[0].P.length, 'points', done[0].I.length / 3, 'triangles', P.head.hands[name]); return; }
   for (const [i, [clip, at]] of o.poses.entries()) { const f = retarget(lib, H, clip, { fps: 12, still: 1 }), key = f.keys[Math.round(at * (f.keys.length - 1))]; if (o.robe) for (const b of ['uarmL', 'farmL', 'wristL', 'handL']) key.q[BI[b]] = [0, 0, 0, 1]; const whole = bake(join(...all), H, key); for (const [j, tag] of [[whole, ''], [clump(whole, .04), 'far']]) { const lo = Math.min(...j.P.map(p => p[1])); j.P = j.P.map(p => [p[0], p[1] - lo, p[2]]); shade([j], [j], 20, .3); j.C = j.C.map((c, q) => [c[0] > 1 ? 1 : c[0], c[1] > 1 ? 1 : c[1], c[2] > 1 ? 1 : c[2], j.A[q]]); P.mesh(name + i + tag, j, false); console.log(name + i + tag, j.P.length, j.I.length / 3); } }
 }
 const what = process.argv[4] || 'all'; if (/all|main/.test(what)) { ahimsaka(); buddha(); }
@@ -110,4 +128,8 @@ if (/all|crowd/.test(what)) {
   person('woman', { height: .4, weight: .5, robe: 1, cloth: 0xa8322a, trim: 0xd8a03a, poses: [['Idle_Talking_Loop', .4], ['Hit_Chest', .3]] });
   person('girl', { height: .45, weight: .45, robe: 1, cloth: 0x2f5c7c, trim: 0xe0c070, veil: 0xd9a441, poses: [['Idle_Loop', .5]] });
 } 
+if (/throw/.test(what)) { // their own file: node tools/people.mjs <downloads> src/pack/throw.bin throw
+  person('thrower', { throws: 1, male: 1, muscle: .6, height: .5, cloth: 0xf0e6d0, trim: 0xc02a1c, turban: 0xd23a1e, tris: 4200 });
+  person('thrower_w', { throws: 1, height: .4, weight: .5, robe: 1, cloth: 0x1f8a8a, trim: 0xf0b93a, tris: 2400 });
+}
 console.log('bytes', P.save(OUT));

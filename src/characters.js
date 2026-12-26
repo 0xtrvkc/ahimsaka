@@ -4,6 +4,7 @@ import { unpack, inflate, Person } from './people.js';
 import peopleBin from './pack/people.bin';
 import crowdBin from './pack/crowd.bin';
 import beastBin from './pack/beasts.bin';
+import throwBin from './pack/throw.bin';
 import skinA from './pack/skinA.webp';
 import skinB from './pack/skinB.webp';
 import hairPic from './pack/hair.webp';
@@ -145,6 +146,17 @@ const crowdMat = bodyMat('crowd', { map: photo(crowdPic), alphaTest: .42, side: 
 /** Someone at the roadside, standing still. Names: man0-2, elder0, woman0-1, girl0, mother0. */
 /** Someone by the road, with a simpler body that takes over far away. */
 export const townsfolk = name => { const l = new THREE.LOD(); for (const [tag, d] of [['', 0], ['far', PHONE ? 22 : 34]]) { const m = new THREE.Mesh(CROWD.mesh[name + tag], crowdMat); m.castShadow = !tag; m.receiveShadow = true; l.addLevel(m, d); } return l; };
+// Villagers who throw things at the monk. Four moments of one throw share their points, and the graphics card melts one into the next.
+const THROWERS = unpack(await inflate(throwBin)), throwerGeo = {};
+export function makeThrower(name) {
+  const g = throwerGeo[name] ||= (() => { const l = [0, 1, 2, 3].map(i => THROWERS.mesh[name + i]), b = l[0]; b.morphAttributes.position = l.map(x => x.attributes.position); b.morphAttributes.normal = l.map(x => x.attributes.normal); b.morphTargetsRelative = false; return b; })();
+  const m = new THREE.Mesh(g, crowdMat); m.castShadow = true; m.receiveShadow = true; m.userData.hands = THROWERS.hands[name]; return m;
+}
+/** t: 0 waiting, 1 wound up, 2 letting go, 3 bent after the stone. Puts the hand's place, in the world, into out. */
+export function poseThrower(m, t, out) {
+  const a = Math.min(2, Math.floor(t)), k = t - a, h = m.userData.hands, I = m.morphTargetInfluences; for (let i = 0; i < 4; i++) I[i] = i === a ? 1 - k : i === a + 1 ? k : 0;
+  const x = h[a][0] + (h[a + 1][0] - h[a][0]) * k, y = h[a][1] + (h[a + 1][1] - h[a][1]) * k, z = h[a][2] + (h[a + 1][2] - h[a][2]) * k, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y); const g = m.scale.x; return out.set(m.position.x + (x * c + z * s) * g, m.position.y + y * g, m.position.z + (z * c - x * s) * g);
+}
 export function makeMother() { const g = new THREE.Group(), m = townsfolk('mother0'), b = new Builder(21); m.rotation.y = .5; g.add(m); return g; }
 
 // Four-legged animals that run at the player. They face +z, toward the camera.

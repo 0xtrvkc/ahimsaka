@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, raise, bodyMat } from './builder.js';
+import { Builder, raise, bodyMat, charMat } from './builder.js';
 import { Garden, planted } from './plants.js';
 import { BEAST } from './characters.js';
 import { shapes, STAND, TINT } from './shapes.js';
@@ -52,4 +52,16 @@ export function prepObstacle(id, v = 0, d) {
   return cache[id + v];
 }
 const mats = {};
-export const obstacleMesh = (id, v) => prepObstacle(id, v).clone();
+/** What a crowd throws: separate pieces, each with its own place in the lane, turn and moment. */
+const VOLLEY = [['rock', 'clod', 'shard', 'stick', 'shard2'], ['stick', 'rock', 'stick2', 'clod', 'rock2'], ['shard', 'clod', 'rock2', 'shard2', 'stick']], bitGeo = {};
+const potsherd = (pts, arc) => new THREE.LatheGeometry([...pts, pts[0]].map(p => new THREE.Vector2(...p)), 6, P / 2 - arc / 2, arc);
+const BIT = {
+  rock: b => b.sph(0x8d857a, [0, 0, 0], [.2, .16, .18], [0, 0, 0], { m: 'rock', fine: .2 }), rock2: b => b.sph(0x7a7064, [0, 0, 0], [.15, .17, .14], [1, 0, 0], { m: 'rock', fine: .2 }),
+  clod: b => b.sph(0x9a5a34, [0, 0, 0], [.2, .17, .19], [0, 0, 0], { m: 'mud', fine: .2 }).sph(0x7a4428, [.13, .08, .04], [.1, .08, .09], [0, 0, 0], { m: 'mud' }),
+  stick: b => b.limb(TIMBER, [[-.42, 0, 0], [-.1, .04, .02], [.18, 0, 0], [.44, .06, .03]], [.03, .038, .034, .022], { n: 8, seg: 7, m: 'wood' }).cyl(DARK, [.14, .08, 0], .012, .02, .16, [0, 0, -.5], { m: 'wood' }), stick2: b => b.limb(DARK, [[-.36, .03, 0], [0, 0, .03], [.38, .05, 0]], [.034, .036, .02], { n: 7, seg: 7, m: 'wood' }),
+  shard: b => b.add(potsherd([[.2, -.12], [.25, 0], [.23, .13], [.2, .13], [.22, 0], [.175, -.12]], 1.5), 0xb0603a, [-.2, 0, 0], [0, 0, 0], 1, { m: 'leather' }), shard2: b => b.add(potsherd([[.15, -.1], [.21, 0], [.2, .1], [.17, .1], [.18, 0], [.12, -.1]], 1.8), 0x9a4a2c, [-.16, 0, 0], [0, 0, 0], 1, { m: 'leather' }) };
+function volley(v) {
+  const g = new THREE.Group(); VOLLEY[v].forEach((n, i) => { const m = (bitGeo[n] ||= (() => { const b = new Builder(n.length * 7 + i); BIT[n](b); return b.mesh(charMat); })()).clone(); m.castShadow = true; m.userData = { x: [-.62, .02, .6, -.28, .34][i], y: [1.72, 1.95, 1.6, 1.5, 1.8][i], late: [0, .1, .05, .14, .18][i], turn: [5, -7, 9, 11, -8][i], tilt: [3, 4, -5, 2, 6][i] }; g.add(m); });
+  return g;
+}
+export const obstacleMesh = (id, v) => id === 'stones' ? volley(v) : prepObstacle(id, v).clone();

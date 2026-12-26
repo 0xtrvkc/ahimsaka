@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Builder, solidMat, canvasTex, world, tinted, ready, flameT, PHONE } from './builder.js';
-import { severedFinger, makeCrow, dress, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast, townsfolk } from './characters.js';
+import { severedFinger, makeCrow, dress, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast, townsfolk, makeThrower, poseThrower } from './characters.js';
 import { obstacleMesh, KIND, SHAPES, BREAKABLE, SHARDS } from './obstacles.js';
 import { MAPS, JETAVANA, CHUNK, makeChunk } from './maps.js';
 import { opening, built } from './work.js';
@@ -126,7 +126,7 @@ function fresh() {
 const BACK = [JETAVANA, ...['savatthi', 'kosala', 'taxila', 'jalini'].map(id => MAPS.find(M => M.id === id))];
 const mapAt = d => S?.fin && d >= S.fin.mapFrom ? JETAVANA : S?.monk && d >= S.monk ? BACK[Math.floor((d - S.monk) / MAPLEN) % BACK.length] : MAPS[Math.floor(Math.max(0, d) / MAPLEN) % MAPS.length];
 
-function clearWorld() { for (const c of chunks) free(c.g, 'c' + c.g.userData.key); for (const e of ents) freeEnt(e); for (const p of powers) free(p.o, 'p' + p.id); chunks = []; ents = []; fingers = []; jewels = []; lotuses = []; powers = []; }
+function clearWorld() { for (const c of chunks) free(c.g, 'c' + c.g.userData.key); for (const e of ents) freeEnt(e); for (const m of throwers) free(m.o, 't' + m.n); throwers = []; for (const p of powers) free(p.o, 'p' + p.id); chunks = []; ents = []; fingers = []; jewels = []; lotuses = []; powers = []; }
 function take(key, make) { const l = pool[key]; const o = l?.length ? l.pop() : make(); scene.add(o.root || o); return o; }
 function free(o, key) { scene.remove(o.root || o); (pool[key] ||= []).push(o); }
 function freeEnt(e) { if (e.patch) free(e.patch, e.cut ? 'cutpatch' : 'patch'); free(e.o, e.key); }
@@ -138,7 +138,26 @@ const packs = {}; function deal(key, list) { const p = packs[key] ||= { left: []
 const choose = (M, kind) => deal(M.id + kind, M[kind]), shapeOf = id => deal(id, Array.from({ length: SHAPES[id] }, (_, i) => i));
 function spawn(id, lane, d, shape) {
   const mover = !!BEASTS[id], v = mover ? '' : shape ?? shapeOf(id), key = 'e' + id + v, cut = S.monk ? mover || id === 'shade' || id === 'stones' : BREAKABLE.has(id), o = take(key, () => mover ? makeBeast(id) : obstacleMesh(id, v)), patch = take(cut ? 'cutpatch' : 'patch', () => new THREE.Mesh(dangerGeo, cut ? cutMat : dangerMat));
-  const e = { key, cut, id, mover, kind: mover ? 'tall' : KIND[id], lane, d, o, patch, depth: mover ? 1.1 : id === 'oxcart' ? .95 : .5 }; const r = o.root || o; r.position.x = lane * LANE; r.rotation.set(0, 0, 0); r.scale.setScalar(1); ents.push(e); return e;
+  const e = { key, cut, id, mover, kind: mover ? 'tall' : KIND[id], lane, d, o, patch, depth: mover ? 1.1 : id === 'oxcart' ? .95 : .5 }; const r = o.root || o; r.position.x = lane * LANE; r.rotation.set(0, 0, 0); r.scale.setScalar(1); ents.push(e); if (id === 'stones') crowdFor(e); return e;
+}
+// ---------- the people who throw things at the monk ----------
+let throwers = []; const THROW = .85, WIND = .75, AHEAD_OF = 3, hand = new THREE.Vector3();
+/** Two villagers wait at the roadside a little beyond the place their stones will come down: on the side where nothing they throw crosses the Buddha's lane. */
+function crowdFor(e) {
+  const side = e.lane || (S.safe > 0 ? -1 : S.safe < 0 ? 1 : pick([-1, 1])); for (const b of e.o.children) { b.userData.from = null; b.visible = false; } e.men = ['thrower', 'thrower_w'].map((n, i) => { const o = take('t' + n, () => makeThrower(n)), t = { n, o, d: e.d + AHEAD_OF + i * .9, e, t: 0, late: i * .06, w: rnd() * 6 }; o.position.set(side * (4.05 + i * 1.05), 0, S.D - t.d); o.rotation.y = Math.atan2(e.lane * LANE - o.position.x, AHEAD_OF + 4); o.scale.setScalar(1.14); throwers.push(t); return t; });
+}
+/** How far through its flight a throw is, by distance, so that slow time and stumbles need no special care: below 0 waiting or winding up, 1 at the player. */
+function flight(e) { const far = e.d - S.D; if (!e.reach && far < (THROW + WIND) * S.v) e.reach = THROW * S.v; return e.reach ? 1 - far / e.reach : -9; }
+function throwStep(dt) {
+  for (let i = throwers.length; i--;) { const m = throwers[i], z = S.D - m.d; if (z > 6) { free(m.o, 't' + m.n); throwers.splice(i, 1); continue; } m.o.position.z = z; m.o.visible = z > -95; if (!m.o.visible) continue;
+    const k = m.e.calm2 && m.k < 0 ? -9 : flight(m.e) - m.late, w = WIND / THROW; m.k = k; const goal = m.e.calm2 ? 0 : k < -w ? .12 + Math.sin(time * 7 + m.w) * .12 : k < -.12 ? Math.min(1, (k + w) / (w - .3)) : k < 0 ? 1 + (k + .12) / .12 : Math.min(3, 2 + k / .16) - clamp((k - .5) * 1.2, 0, .5);
+    m.t = m.e.calm2 ? damp(m.t, goal, 3, dt) : k < -w ? damp(m.t, goal, 8, dt) : goal; m.hand = poseThrower(m.o, m.t, m.hand || new THREE.Vector3()); }
+}
+function volleyStep(e, r) {
+  const k0 = flight(e), x1 = e.lane * LANE; r.position.set(0, 0, 0); if (k0 >= 0 && !e.flung) { e.flung = true; audio.slash(); }
+  r.children.forEach((b, i) => { const u = b.userData, m = e.men[i % 2], k = (k0 - m.late) / (1 - m.late), f = (k - u.late) / (1 - u.late); b.visible = !!m.hand && m.o.visible; if (!b.visible) return;
+    if (f <= 0) { b.position.copy(m.hand); b.position.y += .05 + i * .02; b.scale.setScalar(.8); u.from = null; return; } if (!u.from) { u.from = { x: m.hand.x, y: m.hand.y, dz: S.D - m.hand.z - e.d + 0 }; }
+    b.position.set(lerp(u.from.x, x1 + u.x, f), lerp(u.from.y, u.y, f) + 4.4 * f * (1 - f), e.z - u.from.dz * (1 - f)); if (b.position.y < .12) b.position.y = .12; b.scale.setScalar(lerp(.8, 1.5, Math.min(1, f * 1.6))); b.rotation.set(f * u.tilt * 2, f * u.turn, f * u.turn * 1.4); });
 }
 const JUMP = 9.8, GRAV = 27, AIR = 2 * JUMP / GRAV;
 function lay(lane, d, type) {
@@ -272,7 +291,7 @@ function bear(e) {
 const petals = (x, y, z, n) => { for (const c of [0xffffff, 0xffc6d6, 0xffd98a]) burst(x, y, z, Math.ceil(n / 3), c, 3, .95, 1.4); };
 /** Loving-kindness reaches something: a ghost or a stone turns to flowers, an animal goes quietly on its way. */
 function soothe(e) {
-  const x = e.lane * LANE, p = 50 * mult(); S.score += p; pop('+' + p, '#ffe9b0'); audio.calm(); petals(x, 1.4, e.z, 27); learned('metta'); if (rnd() < .35) bark(pick(MONK.metta));
+  const x = e.lane * LANE, p = 50 * mult(); S.score += p; pop('+' + p, '#ffe9b0'); audio.calm(); if (e.id === 'stones') { for (const b of e.o.children) if (b.visible) petals(b.position.x, b.position.y, b.position.z, 6); e.calm2 = true; } else petals(x, 1.4, e.z, 27); learned('metta'); if (rnd() < .35) bark(pick(MONK.metta));
   if (e.mover) { e.calm = e.lane || pick([-1, 1]); e.patch.visible = false; } else e.gone = true;
 }
 function smash(e) { if (e.gone) return; note('breaking things'); if (S.monk) { e.gone = true; petals(e.lane * LANE, 1.2, e.z, 30); if (!e.cut) shatter(e.lane * LANE, 1, e.z, SHARDS[e.id] || [0xc98a4a], 8, 4); return; } e.gone = true; const c = SHARDS[e.id] || [0xb00010, 0x5b3420, 0xffb81f]; shatter(e.lane * LANE, 1, e.z, c, 30, 6.5); burst(e.lane * LANE, 1, e.z, 14, c[0], 5, 1.2); if (!calm) shake = Math.max(shake, .22); if (rnd() < .3) bark(pick(SMASHTALK)); }
@@ -339,13 +358,14 @@ function step(dt) {
   if (S.teachRow && S.teachRow.d < S.D - 1) { hide($('teach')); S.teach = null; S.teachRow = null; }
   const tr = mode === 'run' && (S.row < 16 || S.monk) && S.rows.find(r => r.teach && r.d > S.D && r.d < S.D + 26); if (tr && S.teachRow !== tr) { S.teachRow = tr; S.teach = tr.teach; const T = TEACH[tr.teach]; $('teach').children[0].textContent = touch ? T[2] : T[0]; $('teach').children[1].textContent = T[1]; $('teach').classList.toggle('gold', tr.teach === 'cut' || tr.teach === 'shade'); show($('teach')); }
   // obstacles
+  throwStep(dt);
   let marks = 0; for (let i = ents.length; i--;) {
     const e = ents[i], r = e.o.root || e.o; if (e.mover) { if (e.d - S.D < 52 && !S.dead) { if (!e.run) { e.run = true; } if (e.calm) { e.out = (e.out || 0) + dt; } else e.d -= 8 * dt * slow; e.t = (e.t || 0) + dt * (e.calm ? 7 : 11) * slow; } poseBeast(e.o, e.t || 0); }
-    if (e.id === 'stones' && e.d - S.D < 52 && !S.dead) e.d -= 8 * dt * slow; if (e.calm) { r.rotation.y = damp(r.rotation.y, e.calm * 1.5, 7, dt); r.position.x += e.calm * dt * Math.min(9, e.out * 22); }
-    e.z = S.D - e.d; r.position.z = e.z; if (e.id === 'stones') r.rotation.y = Math.sin(time * 9 + e.lane) * .35; r.position.y = e.id === 'shade' ? .12 + Math.sin(time * 3 + e.d) * .1 : 0; e.patch.position.set(e.lane * LANE, .03, e.z);
-    if (e.cut && !e.gone && !menu && !S.dead && !fin && e.z < -1 && e.z > -34 && marks < cutMarks.length) { if (e.calm) continue; const m = cutMarks[marks++], pic = S.monk ? calmPic : cutPic, hot = S.monk ? e.z > -CALM() - 2 : e.z > -REACH() - 2 && S.lane === e.lane; if (m.material.map !== pic) m.material.map = pic; const k = clamp((34 + e.z) / 6, 0, 1); m.visible = true; m.position.set(e.lane * LANE, (e.kind === 'low' ? 1.75 : e.id === 'elephant' ? 3.5 : e.id === 'stones' ? 2.6 : e.kind === 'high' ? 1.95 : e.id === 'shade' ? 2.95 : 2.75) + Math.sin(time * 5 + e.d) * .05, e.z + .6); m.material.opacity = k; m.scale.setScalar((hot ? .86 + Math.sin(time * 22) * .1 : .66) * (.7 + k * .3)); }
+    if (e.calm) { r.rotation.y = damp(r.rotation.y, e.calm * 1.5, 7, dt); r.position.x += e.calm * dt * Math.min(9, e.out * 22); }
+    e.z = S.D - e.d; r.position.z = e.z; r.position.y = e.id === 'shade' ? .12 + Math.sin(time * 3 + e.d) * .1 : 0; if (e.id === 'stones') volleyStep(e, r); e.patch.position.set(e.lane * LANE, .03, e.z);
+    if (e.cut && !e.gone && !menu && !S.dead && !fin && e.z < -1 && e.z > -34 && marks < cutMarks.length) { if (e.calm) continue; const m = cutMarks[marks++], pic = S.monk ? calmPic : cutPic, hot = S.monk ? e.z > -CALM() - 2 : e.z > -REACH() - 2 && S.lane === e.lane; if (m.material.map !== pic) m.material.map = pic; const k = clamp((34 + e.z) / 6, 0, 1); m.visible = true; m.position.set(e.lane * LANE, (e.kind === 'low' ? 1.75 : e.id === 'stones' ? 2.95 : e.id === 'elephant' ? 3.5 : e.kind === 'high' ? 1.95 : e.id === 'shade' ? 2.95 : 2.75) + Math.sin(time * 5 + e.d) * .05, e.z + .6); m.material.opacity = k; m.scale.setScalar((hot ? .86 + Math.sin(time * 22) * .1 : .66) * (.7 + k * .3)); }
     if (e.gone || e.z > 4.4) { freeEnt(e); ents.splice(i, 1); continue; }
-    if (menu || S.dead || (fin && fin.stage >= 4)) continue; if (S.rage > 0 && e.z < 1 && e.z > -7 - S.v * .1) { if (e.calm) continue; if (S.monk && e.mover) { soothe(e); continue; } smash(e); S.monk ? audio.calm() : audio.smash(); S.score += 50 * mult(); continue; }
+    if (menu || S.dead || (fin && fin.stage >= 4)) continue; if (S.rage > 0 && e.z < 1 && e.z > -7 - S.v * .1) { if (e.calm) continue; if (S.monk && (e.mover || e.id === 'stones')) { soothe(e); continue; } smash(e); S.monk ? audio.calm() : audio.smash(); S.score += 50 * mult(); continue; }
     if (e.calm) continue; if (S.monk && S.slashHit > 0 && e.cut && e.z < 1 && e.z > -CALM()) { soothe(e); continue; }
     if (!e.past && e.z > e.depth + .4) { e.past = true; if (!e.hit && !fly && !ride && S.inv <= 0 && ((S.laneT < .42 && S.laneFrom === e.lane) || (e.mover && Math.abs(S.lane - e.lane) === 1 && rnd() < .5))) { const p = 25 * mult(); S.score += p; pop('Close! +' + p, '#6ff2e4'); audio.near?.(); if (rnd() < .45) bark(pick(S.monk ? MONK.near : NEARTALK)); } }
     const near = Math.abs(S.x - e.lane * LANE) < 1.2;
@@ -448,9 +468,10 @@ async function boot() {
   for (const t of seen) { if (t.image) renderer.initTexture(t); await breathe(); }
   await warm(scene); kan.root.visible = mother.visible = false; render(); await breathe();
   up = true; $('run').textContent = 'Run'; requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); }); window.tale?.ready(); if (wanted) start();
+  for (const n of ['thrower', 'thrower_w']) for (let i = 0; i < 2; i++) { const o = makeThrower(n); await warm(o); (pool['t' + n] ||= []).push(o); chores.push(() => { if (!o.parent) prime(o); }); await breathe(15); }
   for (const id of Object.keys(BEASTS)) { const o = makeBeast(id); await warm(o.root); (pool['e' + id] ||= []).push(o); chores.push(() => prime(o.root)); await breathe(30); }
   await built; plan(); for (const id in SHAPES) for (let v = 0; v < SHAPES[id]; v++) { const o = obstacleMesh(id, v); await warm(o); (pool['e' + id + v] ||= []).push(o); chores.push(() => { if (!o.parent) prime(o); }); await breathe(15); }
 }
 boot();
 // used by test/bot.js
-window.__ahimsaka = { chores, slowest, townsfolk, poseAhimsaka, poseBuddha, spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };
+window.__ahimsaka = { chores, slowest, townsfolk, poseAhimsaka, poseBuddha, spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get throwers() { return throwers; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };
