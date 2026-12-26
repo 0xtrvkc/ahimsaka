@@ -19,7 +19,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); }
 catch { $('intro').textContent = 'This browser can’t show 3D, so the game can’t start here. Try Chrome, Edge, Safari or Firefox.'; $('run').hidden = true; throw new Error('no webgl'); }
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+// haze that builds up the way real air does: slowly at first, never quite solid
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  float fk = clamp((vFogDepth - fogNear) / (fogFar - fogNear), 0., 1.); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1. - (1. - fk) * (1. - fk * .55));
+#endif`;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .1, 420);
 scene.fog = new THREE.Fog(0xffffff, 40, 150);
 const composer = PHONE ? null : new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
@@ -31,26 +35,27 @@ addEventListener('resize', resize);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1), sun = new THREE.DirectionalLight(0xffffff, 3);
 sun.castShadow = true; sun.shadow.mapSize.setScalar(PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: PHONE ? -10 : -16, right: PHONE ? 10 : 16, top: PHONE ? 20 : 30, bottom: PHONE ? -10 : -16, near: 1, far: 70 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
 scene.add(hemi, sun, sun.target); sun.target.position.set(0, 0, -12);
-const aura = new THREE.PointLight(0xffb84a, 26, 15, 1.7); scene.add(aura); // the monk lights the road he walks on
+const aura = new THREE.PointLight(0xffc67a, 9, 13, 1.7); scene.add(aura); // the monk lights the road he walks on
 
 const skyU = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, t: { value: 0 }, disc: { value: new THREE.Color() }, dd: { value: new THREE.Vector3(0, .3, -1) }, ds: { value: .06 }, stars: { value: 1 } };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({ side: 1, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `varying vec3 d;uniform vec3 top,mid,low,disc,dd;uniform float t,ds,stars;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){vec3 e=normalize(d);float y=max(e.y,0.);vec3 c=mix(low,mid,smoothstep(0.,.2,y));c=mix(c,top,smoothstep(.12,.7,y));
-  vec2 g=vec2(atan(e.x,-e.z)*95.,e.y*120.),gi=floor(g),gf=fract(g)-.5;float r=h(gi);c+=stars*step(.9,r)*smoothstep(.16+.16*h(gi+7.),.0,length(gf-(vec2(h(gi+3.),h(gi+5.))-.5)*.6))*(.6+.4*sin(t*2.+r*90.))*smoothstep(.08,.3,e.y)*vec3(1.4,1.3,1.6);
-  float a=acos(clamp(dot(e,normalize(dd)),-1.,1.));c+=disc*(smoothstep(ds,ds*.94,a)*(.62+.3*n(e.xy*60.))+exp(-max(a-ds,0.)*9.)*.42);
-  vec2 q=e.xz/(e.y+.18)*1.6+vec2(t*.012,0.);float k=n(q)*.55+n(q*2.3)*.3+n(q*5.1)*.15;c=mix(c,mix(mid,low,.55)*1.25,smoothstep(.5,.85,k)*.7*smoothstep(.02,.25,e.y));gl_FragColor=vec4(c,1.);
+  float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+  void main(){vec3 e=normalize(d),S=normalize(dd);float y=max(e.y,0.),g=max(dot(e,S),0.);vec3 c=mix(low,mid,smoothstep(0.,.24,y));c=mix(c,top,smoothstep(.1,.75,y));
+  c+=disc*(pow(g,6.)*.1+pow(g,40.)*.16+pow(g,420.)*.5)+disc*smoothstep(cos(ds),cos(ds*.8),dot(e,S))*4.; // haze around the sun, then the sun itself
+  if(e.y>.015){vec2 q=e.xz/(e.y+.13)*.95+vec2(t*.006,0.);float k=fbm(q),l=fbm(q+S.xz*.22);float cover=smoothstep(.47,.78,k)*smoothstep(.015,.2,e.y);vec3 lit=mix(mix(low,mid,.35)*.72,disc*.55+low*.5,clamp((k-l)*2.6+.55,0.,1.));c=mix(c,lit,cover*stars);}
+  gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })); sky.frustumCulled = false; scene.add(sky);
 // What shiny things reflect: this place's sky, with its lamps hanging in it.
 const pmrem = new THREE.PMREMGenerator(renderer), envs = {};
 function envFor(M) {
-  if (envs[M.id]) return envs[M.id]; const s = new THREE.Scene(), C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), u = Object.fromEntries(Object.entries(skyU).map(([k, v]) => [k, { value: v.value }])); u.top = { value: C(M.sky[0], 1.6) }; u.mid = { value: C(M.sky[1], 1.6) }; u.low = { value: C(M.sky[2], 1.1) }; u.disc = { value: C(M.disc[0], 2) }; u.dd = { value: new THREE.Vector3(...M.disc[1]) }; u.ds = { value: M.disc[2] * 1.5 }; u.stars = { value: 0 };
-  const m = sky.material.clone(); m.uniforms = u; m.toneMapped = false; s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), m)); const g = new THREE.Mesh(new THREE.CircleGeometry(49, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C(M.ground, .25) })); g.position.y = -2; s.add(g);
-  for (let i = -3; i < 4; i++) for (const x of [-3, 0, 3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.6, .5, .5), new THREE.MeshBasicMaterial({ color: C(M.lamp[0], 7) })); l.position.set(x, 6, i * 7 + 2); s.add(l); }
+  if (envs[M.id]) return envs[M.id]; const s = new THREE.Scene(), C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), u = Object.fromEntries(Object.entries(skyU).map(([k, v]) => [k, { value: v.value }])); u.top = { value: C(M.sky[0], 1.2) }; u.mid = { value: C(M.sky[1], 1.2) }; u.low = { value: C(M.sky[2], 1.1) }; u.disc = { value: C(M.disc[0], .6) }; u.dd = { value: new THREE.Vector3(...M.disc[1]) }; u.ds = { value: M.disc[2] * 1.5 }; u.stars = { value: .6 };
+  const m = sky.material.clone(); m.uniforms = u; m.toneMapped = false; s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), m)); const g = new THREE.Mesh(new THREE.CircleGeometry(49, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C(M.ground, .6) })); g.position.y = -2; s.add(g);
+  if (M.lamp[1] > 1) for (let i = -3; i < 4; i++) for (const x of [-3, 0, 3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.6, .5, .5), new THREE.MeshBasicMaterial({ color: C(M.lamp[0], 7) })); l.position.set(x, 6, i * 7 + 2); s.add(l); }
   return envs[M.id] = pmrem.fromScene(s, .02).texture;
 }
 
@@ -66,7 +71,7 @@ const [fingerMesh, fingerFar] = [0, 1].map(far => { const b = new Builder(2); se
 const jewelMesh = (() => { const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.34), new THREE.MeshStandardMaterial({ color: 0xff2a5a, emissive: 0xff1a4a, emissiveIntensity: .9, roughness: .15, flatShading: true }), 60); m.frustumCulled = false; scene.add(m); return m; })();
 const lotusMesh = (() => { const b = new Builder(4); for (let r = 0; r < 2; r++) for (let i = 0; i < 8; i++) { const a = i * .785 + r * .39, k = r ? .13 : .24; b.sph(r ? 0xffd9e4 : 0xf58fb0, [Math.cos(a) * k, .08 + r * .07, Math.sin(a) * k], [.17, .035, .075], [0, -a, r ? .85 : .4], { ao: 0 }); } b.sph(0xffc83a, [0, .13, 0], [.07, .06, .07]); const m = new THREE.InstancedMesh(b.mesh().geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, emissive: 0xff8fb0, emissiveIntensity: .3 }), 40); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; })();
 const SPN = 260, sparks = Array.from({ length: SPN }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 1, g: 9 })); let spI = 0;
-const sparkMesh = (() => { const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.075, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), SPN); m.frustumCulled = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m; })();
+const sparkMesh = (() => { const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.05, 2), new THREE.MeshStandardMaterial({ roughness: .22 }), SPN); m.frustumCulled = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m; })();
 const _col = new THREE.Color();
 function burst(x, y, z, n, color, sp = 4, size = 1, grav = 9) { for (let i = 0; i < n; i++) { const k = spI = (spI + 1) % SPN, s = sparks[k]; s.life = .5 + rnd() * .5; s.p.set(x, y, z); s.v.set((rnd() - .5) * sp * 2, rnd() * sp, (rnd() - .5) * sp * 2); s.s = size * (.6 + rnd() * .8); s.g = grav; sparkMesh.setColorAt(k, _col.set(color)); } sparkMesh.instanceColor.needsUpdate = true; }
 const motes = (() => { const n = 170, g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = (rnd() - .5) * 26; a[i * 3 + 1] = rnd() * 9; a[i * 3 + 2] = -rnd() * 50 + 6; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const t = canvasTex(32, 32, c => { const r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); }); const m = new THREE.Points(g, new THREE.PointsMaterial({ size: .17, map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.frustumCulled = false; scene.add(m); return m; })();
@@ -85,7 +90,7 @@ function looseStep(dt, dz) {
   for (const c of crows) { if (c.t > 2.6) { c.root.visible = false; continue; } c.t += dt; if (c.t < 0) continue; c.root.visible = true; const k = c.t; c.root.position.set(c.x + Math.sin(c.a) * k * 4.2 + Math.sin(k * 7 + c.a) * .25, 1.7 + k * 2.6, -.6 - k * 6 - Math.cos(c.a) * k); c.root.rotation.set(.35, -c.a * .8, Math.sin(k * 6) * .2); const w = Math.sin(k * 24) * .9; c.wings[0].rotation.z = -w; c.wings[1].rotation.z = w; }
 }
 const dangerTex = canvasTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(255,40,20,.95)'); r.addColorStop(1, 'rgba(255,40,10,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
-const dangerMat = new THREE.MeshBasicMaterial({ map: dangerTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, color: new THREE.Color(1.6, 1, 1), toneMapped: false }), dangerGeo = new THREE.PlaneGeometry(3, 3.4).rotateX(-Math.PI / 2);
+const dangerMat = new THREE.MeshBasicMaterial({ map: dangerTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, color: new THREE.Color(.8, .22, .14), opacity: .48 }), dangerGeo = new THREE.PlaneGeometry(3, 3.4).rotateX(-Math.PI / 2);
 
 function powerMesh(id) {
   const c = POWERS[id].color, b = new Builder(id.length);
@@ -195,12 +200,12 @@ const look = { fog: new THREE.Color(), far: 150, near: 40, sun: new THREE.Color(
 function setLook(M, k) {
   const L = (c, h) => c.lerp(tmpC.set(h), k); L(look.fog, M.fog); L(look.sun, M.sun[0]); L(look.hs, M.hemi[0]); L(look.hg, M.hemi[1]); L(look.top, M.sky[0]); L(look.mid, M.sky[1]); L(look.low, M.sky[2]); L(look.mote, M.amb[0]);
   look.near = lerp(look.near, M.near, k); look.far = lerp(look.far, M.far, k); look.si = lerp(look.si, M.sun[1], k); look.hi = lerp(look.hi, M.hemi[2], k); look.sd.lerp(tmpV.set(...M.sun[2]), k); look.lamp.lerp(tmpC.set(M.lamp[0]).multiplyScalar(M.lamp[1]), k); look.rim.lerp(tmpC.set(M.rim[0]).multiplyScalar(M.rim[1]), k); L(look.disc, M.disc[0]); look.dd.lerp(tmpV.set(...M.disc[1]), k); look.ds = lerp(look.ds, M.disc[2], k); look.stars = lerp(look.stars, M.stars, k);
-  if (look.env !== M.id) { look.env = M.id; scene.environment = envFor(M); scene.environmentIntensity = .75; }
+  if (look.env !== M.id) { look.env = M.id; scene.environment = envFor(M); scene.environmentIntensity = M.env ?? 1; }
 }
 function applyLook(dt) {
   const doubt = S.hind?.id === 'doubt' ? 1 : 0; S.dk = damp(S.dk || 0, doubt, 2, dt);
   scene.fog.color.copy(look.fog); scene.fog.near = lerp(look.near, 8, S.dk); scene.fog.far = lerp(look.far, 34, S.dk); sun.color.copy(look.sun); sun.intensity = look.si; hemi.color.copy(look.hs); hemi.groundColor.copy(look.hg); hemi.intensity = look.hi;
-  sun.position.copy(look.sd).multiplyScalar(2).add(sun.target.position); skyU.top.value.copy(look.top); skyU.mid.value.copy(look.mid); skyU.low.value.copy(look.fog).lerp(look.low, .62); skyU.disc.value.copy(look.disc); skyU.dd.value.copy(look.dd); skyU.ds.value = look.ds; skyU.stars.value = look.stars * (1 - S.dk); world.uLamp.value.copy(look.lamp).multiplyScalar(1 - S.dk * .5); world.uRimC.value.copy(look.rim); world.uRib.value = ((S.D % 10) + 10) % 10 - 5; motes.material.color.copy(look.mote);
+  sun.position.copy(look.sd).multiplyScalar(2).add(sun.target.position); skyU.top.value.copy(look.top); skyU.mid.value.copy(look.mid); skyU.low.value.copy(look.fog).lerp(look.low, .62); skyU.disc.value.copy(look.disc); skyU.dd.value.copy(look.dd); skyU.ds.value = look.ds; skyU.stars.value = look.stars; world.uLamp.value.copy(look.lamp).multiplyScalar(1 - S.dk * .5); world.uRimC.value.copy(look.rim); world.uRib.value = ((S.D % 10) + 10) % 10 - 5; motes.material.color.copy(look.mote);
   const ill = S.hind?.id === 'illwill' ? 1 : 0; S.ik = damp(S.ik || 0, ill, 3, dt); if (S.ik > .01) { world.uLamp.value.lerp(tmpC.set(0xff2008).multiplyScalar(3), S.ik * .7); hemi.color.lerp(tmpC.set(0xff3a1a), S.ik * .5); scene.fog.color.lerp(tmpC.set(0xc02a12), S.ik * .45); }
 }
 
@@ -321,14 +326,14 @@ function step(dt) {
   let gapT = menu ? 15 : clamp(22 - S.fingers / GOAL * 5 - (ride ? 3 : 0), 14, 22); if (fin) gapT = fin.stage >= 5 ? 4.6 : fin.stage >= 4 ? lerp(14, 6, S.still / 5) : 14; if (S.dead) gapT = 24;
   S.gap = damp(S.gap, gapT, fin ? 1.1 : .8, dt); const bd = S.D + S.gap, nr = S.rows.find(r => r.d > bd - 1.6); if (nr) { S.bt = nr.safe * LANE; } else if (fin || menu) S.bt = 0;
   S.bx = damp(S.bx, S.bt, 3.4, dt); const over = S.rows.some(r => r.full && Math.abs(r.d - bd) < 5.5); S.by = damp(S.by, over ? 1.55 : 0, 5, dt); const walking = !(fin && fin.stage >= 5);
-  monk.root.position.set(S.bx, S.by, -S.gap); aura.position.set(S.bx, S.by + 2.6, -S.gap - 1.4); poseBuddha(monk, time * 4.6, walking); monk.glow.material.opacity = .4 + Math.sin(time * 1.6) * .05; const face = fin && fin.stage >= 5 && fin.t > .8; monk.root.rotation.y = damp(monk.root.rotation.y, face ? Math.PI : 0, 2.4, dt); monk.glow.position.z = face ? .35 * Math.sign(Math.cos(monk.root.rotation.y)) * -1 : -.35;
+  monk.root.position.set(S.bx, S.by, -S.gap); aura.position.set(S.bx, S.by + 2.6, -S.gap - 1.4); poseBuddha(monk, time * 4.6, walking); monk.glow.material.opacity = (fin?.stage >= 5 ? .2 : .4) + Math.sin(time * 1.6) * .05; const face = fin && fin.stage >= 5 && fin.t > .8; monk.root.rotation.y = damp(monk.root.rotation.y, face ? Math.PI : 0, 2.4, dt); monk.glow.position.z = face ? .35 * Math.sign(Math.cos(monk.root.rotation.y)) * -1 : -.35;
   if (bd > S.lotusD) { S.lotusD = Math.max(S.lotusD + 3.2, bd - 3); if (S.by < .3) lotuses.push({ x: S.bx, d: bd, b: 0 }); } n = 0;
   for (let i = lotuses.length; i--;) { const l = lotuses[i], z = S.D - l.d; if (z > 6 || (fin?.stage === 5 && z > -1.6)) { lotuses.splice(i, 1); continue; } l.b = Math.min(1, l.b + dt * 2.5); if (n < 40) { dummy.position.set(l.x, .02, z); dummy.rotation.set(0, l.d, 0); dummy.scale.setScalar(1.25 * l.b); dummy.updateMatrix(); lotusMesh.setMatrixAt(n++, dummy.matrix); } } lotusMesh.count = n; lotusMesh.instanceMatrix.needsUpdate = true;
   if (mother.visible) { mother.position.set(-3.1, 0, S.D - fin.md); if (mother.position.z > 9) mother.visible = false; }
   // poses
   const kneel = fin?.stage === 5 && fin.t > 3.2 ? Math.min(1, (fin.t - 3.2) * .8) : 0, stand = fin?.stage === 5 && !kneel && S.v < 4;
-  const st = { phase: S.phase, slide: S.slide > 0, air: air && !fly, fly, ride: ride && !fly, slash: S.slash, lean: clamp((px - S.x) / dt * -.035 * -1, -.35, .35), kneel, stand };
-  if (S.dead) { const k = Math.min(1, S.dead.t * 2.6); hero.root.rotation.x = -k * 1.35; hero.root.position.set(S.x, .28 * k, .5 * k); st.air = true; } else { hero.root.rotation.x = 0; hero.root.position.set(S.x, S.y, 0); }
+  const st = { phase: S.phase, slide: S.slide > 0 ? 1 - S.slide / .68 : 0, vy: S.vy, hurt: S.inv > 1.2 && S.gear < 2, air: air && !fly, fly, ride: ride && !fly, slash: S.slash, lean: clamp((px - S.x) / dt * -.035 * -1, -.35, .35), kneel, stand };
+  st.dead = S.dead ? S.dead.t + .01 : 0; hero.root.position.set(S.x, S.y, 0);
   if (S.rage > 0) hero.body.rotation.y += dt * 15; else hero.body.rotation.y = damp(hero.body.rotation.y % (Math.PI * 2), 0, 14, dt); poseAhimsaka(hero, st, dt); hero.beads.count = menu ? 34 : clamp(Math.ceil(S.fingers / GOAL * hero.beadMax), 1, hero.beadMax); hero.root.visible = !(S.inv > 0 && !S.dead && !ride && Math.floor(S.inv * 12) % 2);
   kan.root.visible = st.ride; if (st.ride) { kan.root.position.set(S.x, S.y, 0); poseBeast(kan, time * 15); }
   shieldFx.visible = S.paritta; shieldFx.position.set(S.x, S.y + 1.05, 0); shieldFx.material.uniforms.k.value = .85 + Math.sin(time * 5) * .25;
@@ -337,7 +342,7 @@ function step(dt) {
   sparksStep(dt, dz); bitStep(dt, dz); looseStep(dt, dz); moteStep(dt, dz); cameraStep(dt); if (!menu) hud();
   $('veil').style.opacity = S.hind?.id === 'sloth' ? .3 + .42 * Math.max(0, Math.sin(time * 1.9)) ** 2 : fin?.stage === 5 ? 0 : S.dead ? Math.min(.35, S.dead.t * .3) : 0;
 }
-function sparksStep(dt, dz) { for (let i = 0; i < SPN; i++) { const s = sparks[i]; if (s.life > 0) { s.life -= dt * (s.g < 2 ? .22 : 1); s.v.y -= s.g * dt; if (s.g < 2) s.v.y = Math.max(s.v.y, -.9); s.p.addScaledVector(s.v, dt); s.p.z += dz * .6; dummy.position.copy(s.p); dummy.rotation.set(s.life * 9, s.life * 7, 0); dummy.scale.setScalar(s.s * Math.min(1, s.life * 3)); } else { dummy.scale.setScalar(0); } dummy.updateMatrix(); sparkMesh.setMatrixAt(i, dummy.matrix); } sparkMesh.instanceMatrix.needsUpdate = true; }
+function sparksStep(dt, dz) { for (let i = 0; i < SPN; i++) { const s = sparks[i]; if (s.life > 0) { s.life -= dt * (s.g < 2 ? .22 : 1); s.v.y -= s.g * dt; if (s.g < 2) s.v.y = Math.max(s.v.y, -.9); s.p.addScaledVector(s.v, dt); s.p.z += dz * .6; dummy.position.copy(s.p); { const w = s.v.length(), k = s.s * Math.min(1, s.life * 3); dummy.lookAt(tmpV.copy(s.p).add(s.v)); dummy.scale.set(k * .85, k * .85, k * (.85 + w * .16)); } } else { dummy.scale.setScalar(0); } dummy.updateMatrix(); sparkMesh.setMatrixAt(i, dummy.matrix); } sparkMesh.instanceMatrix.needsUpdate = true; }
 function moteStep(dt, dz) { const a = motes.geometry.attributes.position, up = curMap?.id === 'avici' ? 1.6 : -.35; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + (up + Math.sin(time + i) * .3) * dt, z = a.getZ(i) + dz * .9; if (y < 0) y += 9; if (y > 9) y -= 9; if (z > 7) z -= 56; a.setXYZ(i, a.getX(i) + Math.sin(time * .7 + i * 2) * dt * .5, y, z); } a.needsUpdate = true; motes.material.opacity = curMap && ['jalini', 'avici', 'jetavana'].includes(curMap.id) ? 1 : .4; }
 const cp = new THREE.Vector3(0, 4.4, 7.4), cl = new THREE.Vector3(0, 1.5, -8);
 function cameraStep(dt) {
@@ -372,4 +377,4 @@ function loop(t) {
 }
 resize(); toMenu(); prepAll(); requestAnimationFrame(loop);
 // used by test/bot.js
-window.__ahimsaka = { get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };
+window.__ahimsaka = { spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };

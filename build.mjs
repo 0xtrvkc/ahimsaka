@@ -2,15 +2,18 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { gzipSync } from 'node:zlib';
 
 const OUT = 'Ahimsaka.html';
+// packed people and scans travel gzipped inside the page
+const gz = { name: 'gz', setup(b) { b.onLoad({ filter: /\.bin$/ }, a => ({ contents: gzipSync(readFileSync(a.path), { level: 9 }), loader: 'binary' })); } };
 async function bundle() {
-  const js = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false, target: 'es2020', loader: { '.webp': 'dataurl' } });
+  const js = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', write: false, target: 'es2022', plugins: [gz], loader: { '.webp': 'dataurl' } });
   const css = await build({ entryPoints: ['src/style.css'], bundle: true, minify: true, write: false, loader: { '.woff2': 'dataurl', '.woff': 'empty' } });
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync('src/index.html', 'utf8')
     .replace('<!--CSS-->', () => `<style>${css.outputFiles[0].text}</style>`)
-    .replace('<!--JS-->', () => `<script>${code}</script>`);
+    .replace('<!--JS-->', () => `<script type="module">${code}</script>`);
   writeFileSync(OUT, html);
   return html;
 }

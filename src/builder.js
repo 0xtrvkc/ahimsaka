@@ -7,12 +7,12 @@ export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79
 const fract = v => v - Math.floor(v), clamp01 = v => Math.max(0, Math.min(1, v));
 
 // ---------- finishes: what a thing is made of. The scans and the idea come from spacemarun. ----------
-const GRAINS = ['paint', 'steel', 'iron', 'rust', 'worn', 'concrete', 'tread', 'wood', 'cloth', 'leather', 'marble', 'brick', 'mud', 'asphalt', 'skin', 'crust'];
-const TIMES = { paint: .8, steel: 1.1, iron: .7, rust: .7, worn: .55, concrete: .4, tread: .9, wood: .6, cloth: 2.6, leather: 1.2, marble: .45, brick: .5, mud: .45, asphalt: .5, skin: 1.4, crust: 1.6 };
+const GRAINS = ['paint', 'steel', 'iron', 'rust', 'worn', 'concrete', 'tread', 'wood', 'cloth', 'leather', 'marble', 'brick', 'mud', 'asphalt', 'skin', 'crust', 'forest', 'grass', 'pavers', 'stucco', 'rock', 'redmud'];
+const TIMES = { paint: .8, steel: 1.1, iron: .7, rust: .7, worn: .4, concrete: .4, tread: .45, wood: .7, cloth: 2.6, leather: 1.2, marble: .45, brick: .42, mud: .35, asphalt: .8, skin: 1.4, crust: .5, forest: .3, grass: .3, pavers: .4, stucco: .4, rock: .4, redmud: .35 };
 const F = (grain, rough, metal = 0, wear = 0, soft = 0, dirt = 1) => ({ grain, rough, metal, wear, soft, dirt });
 export const FINISH = {
-  wood: F('wood', .62, 0, .35), stone: F('concrete', .6, 0, .5), marble: F('marble', .3, 0, .3), brick: F('brick', .7), gold: F('steel', .27, 1, .1, 0, .5), steel: F('steel', .25, 1, .3, 0, .5), iron: F('iron', .45, .85, .8), rust: F('rust', .7, .35, .6),
-  paint: F('paint', .36, .1, 1), plaster: F('worn', .6, 0, .6, 0, .5), cloth: F('cloth', .85, 0, 0, .25, .7), skin: F('skin', .42, 0, 0, .6, .45), clay: F('leather', .42, 0, .4), leather: F('leather', .5), mud: F('mud', .85), bark: F('mud', .8), leaf: F('leather', .42, 0, 0, .55, .5), thatch: F('wood', .85, 0, 0, .1), rock: F('mud', .55, 0, .4), wet: F('skin', .2, 0, 0, .7, .3), glaze: F('paint', .16, 0, .3), hair: F('leather', .34, 0, 0, 0, .3), hide: F('skin', .5, 0, 0, .35, .45), robe: F('cloth', .7, 0, 0, .4, .4),
+  wood: F('wood', .75, 0, .2), stone: F('concrete', .6, 0, .5), marble: F('marble', .3, 0, .3), brick: F('brick', .7), gold: F('steel', .27, 1, .1, 0, .5), steel: F('steel', .25, 1, .3, 0, .5), iron: F('iron', .45, .85, .8), rust: F('rust', .7, .35, .6),
+  brass: F('steel', .34, .95, .4, 0, .8), paint: F('paint', .36, .1, 1), plaster: F('worn', .6, 0, .6, 0, .5), cloth: F('cloth', .85, 0, 0, .25, .7), skin: F('skin', .42, 0, 0, .6, .45), clay: F('leather', .42, 0, .4), leather: F('leather', .5), mud: F('mud', .9), bark: F('asphalt', .9), palm: F('asphalt', .9), leaf: F('leather', .42, 0, 0, .55, .5), thatch: F('tread', .95, 0, 0, .1), daub: F('worn', .92), stucco: F('stucco', .85), plank: F('wood', .8), earth: F('redmud', .9), pavers: F('pavers', .85), rock: F('rock', .8, 0, .2), wet: F('skin', .2, 0, 0, .7, .3), glaze: F('paint', .16, 0, .3), hair: F('leather', .34, 0, 0, 0, .3), hide: F('skin', .5, 0, 0, .35, .45), robe: F('cloth', .7, 0, 0, .4, .4),
 };
 const _h = {};
 function guess(c) {
@@ -62,13 +62,13 @@ function surface(o = {}, defs = {}) {
       #ifdef ROAD
         vec3 spot = vec3(vScan * uBed.y, uBed.x), tone = texture(uTone, spot).rgb; tone *= tone * 4.;
         float far = texture(uTone, vec3(vScan.yx * .071 + .3, 5.)).g, side = abs(vWP.x);
-        float wet = uWet * smoothstep(.34, .62, far + (dot(tone, vec3(.333)) - 1.) * -.12) * smoothstep(9., 3., side); tone = mix(tone, vec3(dot(tone, vec3(.333))), .4);
-        diffuseColor.rgb *= tone * (.55 + 1.6 * far * far) * (1. - wet * .5); float sRough = mix(.62, .05, wet), sMetal = 0., sSoft = 0., sAO = 1.; vec3 bmp = texture(uBump, spot).rgb - .5; bmp.xy *= 1. - wet * .93; sRough = clamp(sRough + bmp.z * .8, .05, 1.);
+        float wet = uWet * smoothstep(.34, .62, far + (dot(tone, vec3(.333)) - 1.) * -.12) * smoothstep(9., 3., side); tone = mix(tone, vec3(dot(tone, vec3(.333))), .15);
+        diffuseColor.rgb *= tone * (.72 + 1.1 * far * far) * (1. - wet * .5); float sRough = mix(.88, .06, wet), sMetal = 0., sSoft = 0., sAO = 1.; vec3 bmp = texture(uBump, spot).rgb - .5; bmp.xy *= 1. - wet * .93; sRough = clamp(sRough + bmp.z * .8, .05, 1.);
       #else
         vec3 spot = vec3(vScan, vGrain), tone = texture(uTone, spot).rgb; tone *= tone * 4.; float dirty = vWear.w, dull = dot(mix(vec3(1.), tone, dirty), vec3(.333)); tone = mix(vec3(1.), tone, dirty * (vGrain < .5 ? .55 : .85));
         float sRough = vSurf.x, sMetal = vSurf.y, sSoft = vSurf.w, sAO = vWear.x; vec3 bmp = (texture(uBump, spot).rgb - .5) * dirty;
         float muck = (1. - smoothstep(.2, .8, sAO + (dull - 1.) * .25)) * dirty; diffuseColor.rgb *= tone; sRough = clamp(sRough + bmp.z * .9 + (1. - dull) * .12, .05, 1.);
-        float bare = smoothstep(.36, .56, vWear.y * .5 + (dull - 1.) * .55 + bmp.z * .8) * step(.02, vWear.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .35 + vec3(.2, .17, .13) * tone, bare); sRough = mix(sRough, .4, bare);
+        float bare = smoothstep(.36, .56, vWear.y * .5 + (dull - 1.) * .55 + bmp.z * .8) * step(.02, vWear.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .35 + vec3(.12, .1, .075) * tone, bare); sRough = mix(sRough, .4, bare);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .024, .02) * tone, muck * .7); sMetal *= 1. - muck * .8; sRough = mix(sRough, .9, muck * .8);
       #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMetal;')
@@ -100,12 +100,95 @@ export const metalMat = charMat;
 export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: true });
 export const flameT = { value: 0 };
 glowMat.onBeforeCompile = s => { s.uniforms.uT = flameT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFl; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fk = aFl * aFl; transformed.x += sin(uT * 9. + position.z * 3. + aFl * 4.) * .16 * fk; transformed.z += cos(uT * 11. + position.x * 4. + aFl * 3.) * .12 * fk; transformed.y += sin(uT * 13. + position.x * 7. + position.z * 5.) * .14 * fk;'); };
+// Fire: a card that turns to face you, with flames drawn by rising noise.
+const fireMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, side: 2, defines: PHONE ? { LITE: 1 } : {}, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: flameT },
+  vertexShader: `attribute vec4 aFire; attribute float aSeed; uniform float uT; varying vec2 q; varying float sd;
+  #include <fog_pars_vertex>
+  void main(){ q = aFire.xy; sd = aSeed; vec4 w = modelMatrix * vec4(position, 1.); vec3 d = cameraPosition - w.xyz; vec2 r = normalize(vec2(d.z, -d.x) + 1e-5); w.xz += r * q.x * aFire.z; w.y += (q.y * 1.12 - .1) * aFire.w; w.x += sin(uT * 2.3 + aSeed) * .07 * q.y * aFire.w; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+  }`, fragmentShader: `varying vec2 q; varying float sd; uniform float uT;
+  #include <common>
+  #include <fog_pars_fragment>
+  float h2(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+  void main(){ vec2 p = vec2(q.x * 2.1 + sd, q.y * 2.4 - uT * 1.9); float a = n2(p) * .62 + n2(p * 2.2 + vec2(3., -uT * 1.5)) * .38;
+  #ifndef LITE
+    a = a * .84 + n2(p * 4.7 + vec2(7., -uT * 2.6)) * .16;
+  #endif
+    float x = q.x + (a - .5) * .85 * q.y, body = 1. - abs(x) / (.8 * pow(max(1. - q.y, 0.), .62) * smoothstep(-.05, .16, q.y) + .02); float k = body * .85 + (a - .5) * 1.5 - q.y * .5 + .16; float f = smoothstep(.0, .55, k); if (f < .01) discard;
+    vec3 c = mix(vec3(.55, .035, .002), vec3(1.05, .2, .012), smoothstep(.05, .5, k)); c = mix(c, vec3(1.5, .68, .12), smoothstep(.45, 1.05, k)); f *= smoothstep(1., .75, q.y); gl_FragColor = vec4(c * f, f * .8);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #ifdef USE_FOG
+    float fk = clamp((vFogDepth - fogNear) / (fogFar - fogNear), 0., 1.); gl_FragColor *= 1. - fk * fk * .85;
+  #endif
+  }` });
+function fireMesh(l) { const n = l.length, P = new Float32Array(n * 12), F = new Float32Array(n * 16), S = new Float32Array(n * 4), I = []; l.forEach(([p, w, h, s], i) => { [[-1, 0], [1, 0], [1, 1], [-1, 1]].forEach(([x, y], k) => { P.set(p, (i * 4 + k) * 3); F.set([x, y, w, h], (i * 4 + k) * 4); S[i * 4 + k] = s; }); I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aFire', new THREE.BufferAttribute(F, 4)); g.setAttribute('aSeed', new THREE.BufferAttribute(S, 1)); g.setIndex(I); g.computeBoundingSphere(); g.boundingSphere.radius += 2; const m = new THREE.Mesh(g, fireMat); m.renderOrder = 2; return m; }
 export const tinted = o => surface(o, { HERO: 1 });
+
+// ---------- people: a photographed skin or woven cloth, lit like everything else ----------
+const pics = new THREE.TextureLoader();
+export const photo = (uri, o = {}) => { const t = pics.load(uri); waits.push(new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = uri; })); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; return Object.assign(t, o); };
+/** kind: skin, cloth, hair, crowd or plain. a, b: the two dyes of a piece of clothing. grain: which scan gives it a weave. */
+export function bodyMat(kind, o = {}, { a = 0xffffff, b = 0xffffff, grain = kind === 'cloth' ? 'cloth' : 'skin', times = [1, 1], bump = .5, rim = 1 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ roughness: .6, ...o }), K = kind.toUpperCase(), ca = new THREE.Color(a), cb = new THREE.Color(b); m.defines = { ...m.defines, [K]: 1, ...(PHONE ? { LITE: 1 } : {}) };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, world, { uA: { value: ca }, uB: { value: cb }, uTimes: { value: new THREE.Vector4(...times, GRAINS.indexOf(grain), bump) }, uRimK: { value: rim } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 color; varying vec4 vK; varying vec3 vWP; varying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = color; vS = uv;').replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 w = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        w = instanceMatrix * w;
+      #endif
+      vWP = (modelMatrix * w).xyz; }`);
+    if (kind === 'leaf') { s.uniforms.uT = flameT; s.vertexShader = s.vertexShader.replace('varying vec2 vS;', 'varying vec2 vS; uniform float uT; attribute float sway;').replace('vS = uv;', 'vS = uv; { float w = uT * 1.7 + position.x * .7 + position.z * .5; transformed.xz += sway * vec2(sin(w) + .4 * sin(w * 2.7), cos(w * .8)) * .05; }'); }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      precision highp sampler2DArray; uniform sampler2DArray uTone, uBump; uniform vec3 uLamp, uRimC, uA, uB; uniform float uRib, uRoof, uRimK; uniform vec4 uTimes; varying vec4 vK; varying vec3 vWP; varying vec2 vS;`)
+      .replace('#include <color_fragment>', `
+      vec3 grit = vec3(0.);
+      #ifndef LITE
+        grit = texture(uBump, vec3(vS * uTimes.xy, uTimes.z)).rgb - .5;
+      #endif
+      #ifdef CLOTH
+        vec3 weave = texture(uTone, vec3(vS * uTimes.xy, uTimes.z)).rgb; diffuseColor.rgb *= mix(uA, uB, vK.g) * weave * weave * 4.;
+      #endif
+      #if defined(CROWD) || defined(LEAF)
+        diffuseColor.rgb *= vK.rgb;
+      #endif`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifndef LITE
+        { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 st0 = dFdx(vS), st1 = dFdy(vS); vec3 T = normalize(q0 * st1.y - q1 * st0.y + vec3(1e-7)), B = normalize(q1 * st0.x - q0 * st1.x + vec3(1e-7)); normal = normalize(normal + (T * grit.x + B * grit.y) * uTimes.w); }
+      #endif`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + grit.z * .5, .08, 1.);')
+      .replace('#include <aomap_fragment>', `{ float ao = vK.a;
+        #ifdef CLOTH
+          ao = .52 + .48 * ao;
+        #endif
+        reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= .35 + .65 * ao; reflectedLight.directSpecular *= ao;
+        #if NUM_DIR_LIGHTS > 0
+          float nl = dot(normal, directionalLights[0].direction);
+          #ifdef SKIN
+            reflectedLight.directDiffuse += material.diffuseColor * directionalLights[0].color * vec3(.16, .045, .02) * smoothstep(-.4, .05, nl) * smoothstep(.6, .0, nl) * ao; // light that travels a little way through skin
+          #endif
+          #ifdef LEAF
+            reflectedLight.directDiffuse += material.diffuseColor * directionalLights[0].color * vec3(.2, .24, .07) * smoothstep(.25, -.7, nl) * ao; // sun shining through leaves
+          #endif
+          #if defined(CLOTH) || defined(CROWD)
+            reflectedLight.directDiffuse += material.diffuseColor * directionalLights[0].color * .07 * smoothstep(.2, -.8, nl) * ao;
+          #endif
+        #endif
+        vec3 wN = inverseTransformDirection(normal, viewMatrix), wV = normalize(cameraPosition - vWP); float dz = abs(fract((vWP.z - uRib) * .1 + .5) - .5) * 10.; vec2 up = vec2(-vWP.x * .55, max(.3, uRoof - vWP.y)); float d2 = dot(up, up);
+        totalEmissiveRadiance += material.diffuseColor * uLamp * (clamp(dot(wN.xy, up) * inversesqrt(d2), 0., 1.) + .2) * 10. / (d2 + 7.) / (1. + dz * dz * .16) * ao;
+        float rk = pow(1. - clamp(dot(wN, wV), 0., 1.), 3.); totalEmissiveRadiance += uRimC * rk * (.5 + .5 * wN.y) * ao * .5 * uRimK; }`);
+  };
+  m.customProgramCacheKey = () => 'body' + K + (o.map ? 1 : 0); return m;
+}
 
 // ---------- shapes ----------
 /** A box whose edges catch the light and wear first. */
 const bevels = {};
+/** While scenery is built for a phone, small parts are made simpler. */
+export const thrift = { on: false };
 function bevelled(w, h, d) {
+  if (thrift.on && Math.min(w, h, d) < .12) return new THREE.BoxGeometry(w, h, d);
   const key = [w, h, d].map(v => v.toFixed(3)).join(); if (bevels[key]) return bevels[key];
   const small = Math.min(w, h, d), b = small < .06 ? 0 : Math.min(.05, small * .2), pos = [], nor = [], edge = [], half = [w / 2, h / 2, d / 2];
   const corner = (s, axis) => ({ p: [0, 1, 2].map(i => s[i] * (i === axis ? half[i] : half[i] - b)), n: [0, 1, 2].map(i => i === axis ? s[i] : 0) });
@@ -130,7 +213,7 @@ function corners(pos, nor, out) {
   for (let i = 0; i < pos.length; i += 3) {
     let open = 0, all = 0; const nx = nor[i], ny = nor[i + 1], nz = nor[i + 2], x = pos[i] + nx * cell * 1.5, y = pos[i + 1] + ny * cell * 1.5, z = pos[i + 2] + nz * cell * 1.5;
     for (const [a, b, c] of RAYS) { const f = a * nx + b * ny + c * nz; if (f < .12) continue; all += f; let free = 1; for (let s = 0; s < 5; s++) { const d = cell * (.4 + s * 1.3), yy = y + b * d, g = id(x + a * d, yy, z + c * d); if ((g >= 0 && grid[g]) || (stands && yy < 0)) { free = s / 6; break; } } open += f * free; }
-    out[(i / 3) * 4] = Math.round(255 * Math.min(1, .16 + 1.0 * (all ? open / all : 1)));
+    out[(i / 3) * 4] = Math.round(255 * Math.min(1, big > 20 ? .5 + .62 * (all ? open / all : 1) : .16 + (all ? open / all : 1)));
   }
 }
 
@@ -170,15 +253,15 @@ export class Builder {
     (o.glow ? this.glow : this.parts).push(g); return this;
   }
   box(c, p, s, r, o = {}) { return o.glow ? this.add(BOX, c, p, r, s, o) : this.add(bevelled(...s), c, p, r, 1, o); }
-  cyl(c, p, rt, rb, h, r, o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, o.seg ?? 12), c, p, r, 1, o); }
-  sph(c, p, s, r, o = {}) { return this.add(o.lo ? ICO : SPH, c, p, r, s, o); }
+  cyl(c, p, rt, rb, h, r, o = {}) { return this.add(new THREE.CylinderGeometry(rt, rb, h, thrift.on ? Math.min(o.seg ?? 12, Math.max(rt, rb) < .1 ? 5 : 10) : o.seg ?? 12), c, p, r, 1, o); }
+  sph(c, p, s, r, o = {}) { return this.add(thrift.on ? (o.lo ? TINY : FEW) : o.lo ? ICO : SPH, c, p, r, s, o); }
   cone(c, p, r0, h, r, o = {}) { return this.add(new THREE.ConeGeometry(r0, h, o.seg ?? 9), c, p, r, 1, o); }
   cap(c, p, r0, l, r, o) { return this.add(new THREE.CapsuleGeometry(r0, l, 4, 12), c, p, r, 1, o); }
   tor(c, p, R, t, r, o = {}) { return this.add(new THREE.TorusGeometry(R, t, 8, o.seg ?? 24, o.arc), c, p, r, 1, o); }
   lathe(c, pts, p, r, s, o) { return this.add(new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(...a)), o?.seg ?? 16), c, p, r, s, o); }
   tube(c, pts, rad, o = {}) { return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), o.n ?? 16, rad, o.seg ?? 7), c, undefined, undefined, 1, o); }
   /** A fire that moves: a red skin, an orange body and a yellow heart. */
-  flame(p, s = 1, h = 1) { for (const [c, k, y, z, bo] of [[0xf02800, 1, 1, 0, 1.35], [0xff7a08, .74, .78, .13, 1.7], [0xffd040, .44, .52, .25, 2]]) { const x = (this.r() - .5) * .12 * s, H = h * s * y, R = .26 * s * k; this.lathe(c, [[.001, 0], [R * .75, H * .06], [R, H * .24], [R * .72, H * .5], [R * .3, H * .78], [.001, H]], [p[0] + x, p[1], p[2] + z * s], [0, this.r() * 3, (this.r() - .5) * .22], 1, { glow: 1, boost: bo, seg: 7, fl: 1 }); } return this; }
+  flame(p, s = 1, h = 1) { (this.fires ||= []).push([p, .62 * s, 1.55 * h * s, this.r() * 40]); return this; }
   /** Like tube, but as thick as you say at every point: fingers, trunks, limbs. */
   limb(c, pts, radii, o = {}) {
     const cu = new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), N = o.n ?? 26, S = o.seg ?? 14, g = new THREE.TubeGeometry(cu, N, 1, S), p = g.attributes.position;
@@ -187,11 +270,11 @@ export class Builder {
   }
   mesh(mat = solidMat, shadow = true) {
     const mk = (l, m) => { let g = mergeGeometries(l); if (m !== glowMat) corners(g.attributes.position.array, g.attributes.normal.array, g.attributes.aWear.array); g = weld(g); g.computeBoundingSphere(); const me = new THREE.Mesh(g, m); if (m !== glowMat && shadow) me.castShadow = true; me.receiveShadow = m !== glowMat; return me; };
-    const a = this.parts.length && mk(this.parts, mat), b = this.glow.length && mk(this.glow, glowMat); this.parts = []; this.glow = [];
-    if (a && b) { a.add(b); } return a || b;
+    const a = this.parts.length && mk(this.parts, mat), b = this.glow.length && mk(this.glow, glowMat); this.parts = []; this.glow = []; const fire = this.fires?.length && fireMesh(this.fires); this.fires = [];
+    const out = a || b || fire; if (a && b) a.add(b); if (fire && out !== fire) out.add(fire); return out;
   }
 }
-const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 14, 10), ICO = new THREE.IcosahedronGeometry(1, 1);
+const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 14, 10), ICO = new THREE.IcosahedronGeometry(1, 1), TINY = new THREE.SphereGeometry(1, 6, 4), FEW = new THREE.SphereGeometry(1, 9, 6);
 
 export function canvasTex(w, h, draw, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
