@@ -83,7 +83,8 @@ function arm(P, s, up, fore, k) {
 }
 /** How far forward the recorded run swings this arm. */
 const swing = (P, s) => { const A = P.A; _w.identity(); for (const n of ['pelvis', 'spine1', 'spine2', 'spine3', 'clav' + s, 'uarm' + s]) _w.multiply(A.q[A.list.indexOf(A.bone[n])]); return _h.copy(A.bone['farm' + s].position).normalize().applyQuaternion(_w).z; };
-function runArms(P, k) { for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1, a = THREE.MathUtils.clamp(swing(P, s) * (s === 'L' ? .75 : .95), -.8, .6), e = a + 1.55 + a * .3; arm(P, s, V(x * .24, -Math.cos(a), Math.sin(a)), V(-x * .16, -Math.cos(e), Math.sin(e)), k); } }
+/** An arm with nothing on it, running: elbow close to the ribs, bent, swinging front to back. */
+function runArm(P, s, k, sw = swing(P, s)) { const x = s === 'L' ? 1 : -1, a = THREE.MathUtils.clamp(sw * .95, -.85, .6), e = a + 1.5 + a * .3; arm(P, s, V(x * .2, -Math.cos(a), Math.sin(a)), V(-x * .2, -Math.cos(e), Math.sin(e)), k); }
 /** Palms together in front of his chest: the greeting called añjali. */
 function prayArms(P, k, low = 0) { for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; arm(P, s, V(x * .42, -.9, .3 - low * .1), V(-x * .6, .78 - low * .2, .5), k); } }
 /** Arms hanging at rest. */
@@ -102,7 +103,10 @@ export function poseAhimsaka(P, st, dt) {
     const k = THREE.MathUtils.clamp((9.8 - st.vy) / 19.6, 0, 1); A.read('run', (P.side ? .5 : 0) * M.run.dur + (.18 + k * .2) * M.run.dur); over(P, 'air', k * M.air.dur * .5, ARMS, .45); bend(P, 'spine1', _x, .1 + k * .12); A.p.y += .04;
   } else A.read(name, t);
   if (st.ride) { A.p.y += .98; A.p.z -= .27; for (const s of ['L', 'R']) { bend(P, 'thigh' + s, _z, s === 'L' ? .5 : -.5); } rideArms(P, st.phase * 2); }
+  // the recordings were made for a man with a shield: without it the left arm would stick out, and fly up when the sword swings
+  P.bare = THREE.MathUtils.damp(P.bare ?? 0, P.shield.visible ? 0 : 1, 9, dt); const bare = P.bare > .01 && (name === 'run' || name === 'leap'), how = name === 'leap' ? .6 : 1, sw = bare && swing(P, 'L'); if (bare && P.monk) runArm(P, 'R', how);
   if (st.slash > 0 && !st.dead) { const u = 1 - st.slash; over(P, 'slash', (.2 + u * .42) * M.slash.dur, UPPER, Math.min(1, u * 9 + .3) * Math.min(1, st.slash * 5)); }
+  if (bare) runArm(P, 'L', P.bare * (how + (1 - how) * Math.min(1, (st.slash || 0) * 5)), sw);
   if (name === 'idle') { P.pray = THREE.MathUtils.damp(P.pray || 0, st.pray ? 1 : 0, 3, dt); if (P.pray > .01) prayArms(P, P.pray); } else if (name === 'kneel') { P.pray = 1; prayArms(P, 1, 1); } else P.pray = 0;
   if (st.metta > 0 && !st.dead && !st.slide) calmArms(P, Math.min(1, st.metta * 3) * Math.min(1, (1 - st.metta) * 12 + .2));
   P.fade = Math.min(1, P.fade + dt / (st.slide || st.air ? .09 : .16)); const f = P.fade * P.fade * (3 - 2 * P.fade); if (f < 1) { A.q.forEach((q, i) => q.slerpQuaternions(P.from[i], _q.copy(q), f)); A.p.lerpVectors(P.fromP, P.p2.copy(A.p), f); } A.toward(1);
