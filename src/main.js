@@ -253,7 +253,7 @@ function finaleStep(dt) {
   if (at(0, 5)) { say('The first person on the road is his own mother, Mantāṇī.', 4200); mother.visible = true; F.md = S.D + 95; }
   if (at(1, 5.2)) say('A monk steps between them.', 3400);
   if (at(2, 5)) { say('“Stop, monk! Stop!”', 2600); }
-  if (at(3, 3.4)) { say('“I have stopped, Aṅgulimāla. You stop.”', 5200); show($('still')); $('stillText').textContent = ''; S.still = 0; F.moved = false; audio.gong(); audio.tempo(0); }
+  if (at(3, 3.4)) { say('“I have stopped, Aṅgulimāla. You stop.”', 5200); show($('still')); $('stillText').textContent = ''; S.still = 0; F.moved = false; audio.gong(); audio.tempo(0); audio.hush(); }
   if (F.stage === 4) {
     if (F.t > 2) S.still = Math.min(5, S.still + dt); $('ring').style.strokeDashoffset = 326.7 * (1 - S.still / 5); if (F.t > 9 && F.moved && S.still < 1) $('stillText').textContent = 'Let go of everything.';
     if (S.still >= 5) { F.stage = 5; F.t = 0; S.lane = 0; hide($('still')); hide($('say')); audio.run(false); audio.gong(); }

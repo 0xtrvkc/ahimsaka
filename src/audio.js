@@ -1,5 +1,16 @@
-// Everything is synthesised: a tanpura-like drone, hand drums that follow the running speed, plucked notes and bells.
-let ac, master, music, droneGain, noiseBuf, on = true, step = 0, nextT = 0, root = 110, tempo = 0, mood = 0, playing = false, drones = [];
+// Everything is synthesised: monks chanting the Aṅgulimāla Paritta (chant.js) over a drone, a low drum that follows the running speed, and bells.
+import { chant, RATE, BEAT, STEPS } from './chant.js';
+let ac, master, music, droneGain, noiseBuf, on = true, step = 0, nextT = 0, root = 110, tempo = 0, mood = 0, playing = false, drones = [], choir, choirGain, verse, hushed = false;
+// the monks sit on the drone's note, or a fourth or fifth above it when the drone is too low for a voice
+const pace = () => [1, 4 / 3, 1.5].map(k => root * k / 110).sort((a, b) => Math.abs(a - 1) - Math.abs(b - 1))[0], level = () => hushed ? .0001 : playing ? .62 : .36;
+// The verse is sung once, quietly, while the title page is up, so it is ready before anyone runs.
+if (typeof window !== 'undefined') setTimeout(() => { verse = chant().then(v => { verse = v; if (ac) join(); return v; }); }, 900);
+function join() {
+  if (choir || !Array.isArray(verse)) return; const b = ac.createBuffer(2, verse[0].length, RATE); b.copyToChannel(verse[0], 0); b.copyToChannel(verse[1], 1); verse = null;
+  choir = ac.createBufferSource(); choir.buffer = b; choir.loop = true; choir.playbackRate.value = pace(); const air = ac.createBiquadFilter(), low = ac.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 1700; air.gain.value = 7; low.type = 'highpass'; low.frequency.value = 70;
+  choirGain = ac.createGain(); choirGain.gain.value = 0; choirGain.gain.setTargetAtTime(level(), ac.currentTime, .9); choir.connect(air); air.connect(low); low.connect(choirGain); choirGain.connect(master); const t = ac.currentTime + .1; choir.start(t); step = 0; nextT = t;
+}
+const swell = s => { if (choirGain) choirGain.gain.setTargetAtTime(level(), ac.currentTime, s); };
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 export const audio = {
   init() {
@@ -16,13 +27,15 @@ export const audio = {
       o.type = 'sawtooth'; o.frequency.value = root * m; o.detune.value = det; g.gain.value = .35; l.frequency.value = .11 + m * .07; lg.gain.value = .2;
       l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(droneGain); o.start(); l.start(); drones.push([o, m]);
     }
-    setInterval(tick, 40);
+    setInterval(tick, 40); join();
   },
   get on() { return on; },
   toggle() { on = !on; if (master) master.gain.setTargetAtTime(on ? .7 : 0, ac.currentTime, .05); return on; },
-  run(v) { playing = v; if (ac) nextT = ac.currentTime + .05; step = 0; },
+  run(v) { playing = v; hushed = false; swell(.6); },
+  // when the Buddha says stop, the chanting stops too
+  hush() { playing = false; hushed = true; swell(.5); },
   tempo(v) { tempo = v; },
-  theme(r, m) { root = r; mood = m; if (ac) for (const [o, k] of drones) o.frequency.setTargetAtTime(r * k, ac.currentTime, 1.2); },
+  theme(r, m) { root = r; mood = m; if (choir) choir.playbackRate.setTargetAtTime(pace(), ac.currentTime, .01); if (ac) for (const [o, k] of drones) o.frequency.setTargetAtTime(r * k, ac.currentTime, 1.2); },
   suspend(v) { if (ac) v ? ac.suspend() : ac.resume(); },
   finger(n) { pluck(root * 4 * 2 ** (SCALE[n % 10] / 12), .11, .28, 'triangle'); },
   power() { [0, 4, 7, 12].forEach((s, i) => bell(root * 4 * 2 ** (s / 12), .13, 1.2, i * .06)); },
@@ -43,16 +56,18 @@ function pluck(f, v, d, type) { tone(type, f, v, d); }
 function bell(f, v, d, dl = 0) { if (!ac) return; const t = ac.currentTime + dl; tone('sine', f, v, d, t); tone('sine', f * 2.76, v * .35, d * .5, t); }
 function drum(f, v, d, at, out) { tone('sine', f * 1.7, v, d, at, out, f); }
 function noise(v, d, fr, type = 'lowpass', at = 0, out = master) { if (!ac) return; const t = Math.max(ac.currentTime, at || 0), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = fr; env(g, v, d, t); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + d + .05); }
-const KEHERWA = [3, 0, 1, 1, 0, 1, 2, 0], RIFF = [0, -1, 2, 1, -1, 3, 2, -1, 4, -1, 3, 2, 1, -1, 2, -1];
+// A temple drum under the verse, counted on the same beat as the words. It doubles up as he runs faster.
 function tick() {
-  if (!ac || !playing || ac.state !== 'running') return;
-  if (nextT < ac.currentTime - .3) nextT = ac.currentTime;
+  if (!ac || ac.state !== 'running') return; const beat = BEAT / pace();
+  if (nextT < ac.currentTime - .02) { const k = Math.ceil((ac.currentTime - nextT) / beat); nextT += k * beat; step += k; }
   while (nextT < ac.currentTime + .12) {
-    const k = KEHERWA[step % 8], bar = Math.floor(step / 16);
-    if (k === 3) drum(62, .75, .3, nextT, music); if (k === 2) drum(95, .5, .22, nextT, music); if (k) tone('triangle', k === 1 ? 420 : 300, .16, .07, nextT, music);
-    if (step % 2 && tempo > .4) noise(.05, .04, 6000, 'highpass', nextT, music);
-    const r = RIFF[(step + bar * 3) % 16];
-    if (r >= 0 && bar % 4 !== 3) { const semi = mood ? [0, 1, 5, 7, 8][r] : SCALE[r]; tone('sawtooth', root * 2 * 2 ** (semi / 12), .07, .3, nextT, music); }
-    step++; nextT += .2 - tempo * .075;
+    const k = step % 16;
+    if (step % STEPS === 0) [1, 2.76, 5.4].forEach((m, i) => tone('sine', root * 4 * m, hushed ? 0.001 : .1 / (i + 1), 4 / (i + 1), nextT, music));
+    if (playing) {
+      if (k === 0 || k === 8) drum(58, k ? .5 : .85, .5, nextT, music);
+      if (tempo > .3 && (k === 4 || k === 12 || k === 14)) drum(84, .34, .24, nextT, music);
+      if (tempo > .65 && k % 2) tone('triangle', 300, .07, .05, nextT, music);
+    }
+    step++; nextT += beat;
   }
 }

@@ -13,7 +13,7 @@ Left and right to change lane, up to jump, down to slide, Space to swing the swo
 - Collecting fingers fills the E ring. Lohitapāṇi ("bloody-handed") then cuts through everything for 4 seconds.
 - Narrowly missing an obstacle gives a bonus.
 - At 999 fingers the ending starts. To finish it, stop pressing anything.
-
+- The background music is monks chanting the Aṅgulimāla Paritta, the words Ahimsaka speaks after he stops. They fall silent when the Buddha tells him to stop.
 - On a phone the picture softens slightly before the game ever slows down. The pause screen shows the frame rate. To try phone mode on a computer, open `/?phone` in dev.
 
 ## Changing it
@@ -31,6 +31,7 @@ Left and right to change lane, up to jump, down to slide, Space to swing the swo
 | `src/characters.js` | Ahimsaka, the Buddha, Mantāṇī, animals |
 | `src/main.js` | Game rules, camera, controls |
 | `src/audio.js` | Music and sound, all generated in code |
+| `src/chant.js` | The monks: code that sings the Aṅgulimāla Paritta. No recording is used |
 | `test/bot.js` | Play-testing bot, loaded at `/?bot` in dev |
 
 ## Credits
