@@ -63,3 +63,27 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;background:rad
 .opening #hud,.opening #rage,.opening #teach{opacity:0!important}#hud,#rage{transition:opacity .4s}
 @media (max-width:600px){#fingers{font-size:44px!important}#rage{width:64px;height:64px;bottom:max(84px,env(safe-area-inset-bottom))}#cap{width:calc(100vw - 24px);max-width:none}}
 @media (prefers-reduced-motion:reduce){#cap.in,#rage.ready{animation:none}}
+
+/* the story while the game loads: only transform and opacity move, so it keeps going while the page is busy */
+#tale{position:fixed;inset:0;z-index:9;overflow:hidden;background:#0c0508;transition:opacity .6s}#tale.out{opacity:0;pointer-events:none}
+body:has(#tale:not(.out))>:is(.screen,#snd){visibility:hidden}
+#tale .sc{position:absolute;inset:0;overflow:hidden;opacity:0;animation:sc 5.7s calc(var(--i)*4.9s) both}#tale .sc:nth-child(5){animation-name:scl}
+@keyframes sc{0%{opacity:0}13%,86%{opacity:1}100%{opacity:0}}@keyframes scl{0%{opacity:0}13%,100%{opacity:1}}
+#tale .sc::after{content:"";position:absolute;inset:50% 0 0;background:linear-gradient(transparent,rgba(12,5,8,.88) 62%,#0c0508)}
+#tale i,#tale b{position:absolute;display:block;background-size:100% 100%;background-repeat:no-repeat}
+#tale .bg{inset:0;background-size:cover;background-position:50% 40%;animation:bg 7s calc(var(--i)*4.9s) linear both}@keyframes bg{from{transform:scale(1.02)}to{transform:scale(1.13)}}
+#tale .far{transform-origin:50% 41%;animation-name:far;animation-duration:9s}@keyframes far{from{transform:scale(1.02)}to{transform:scale(1.3)}}
+#tale .who{--H:calc(var(--h)*min(1vh,1.5vw));height:var(--H);width:calc(var(--H)*var(--w)/var(--t));bottom:14%;left:calc(50% + var(--x)*min(1vh,1.5vw));margin-left:calc(var(--H)*var(--w)/var(--t)/-2);transform-origin:50% 100%;animation:who 6.4s calc(var(--i)*4.9s) linear both}
+@keyframes who{from{transform:translateX(var(--a))}to{transform:translateX(var(--b))}}
+#tale .near{animation-name:near}@keyframes near{from{transform:translateX(var(--a)) scale(.96)}to{transform:translateX(var(--b)) scale(1.12)}}
+#tale .blade{height:calc(34vh*var(--z,1));width:calc(34vh*var(--z,1)*130/660);translate:-50% -50%;filter:brightness(1.25);animation:blade 6s ease-out both}@keyframes blade{from{transform:translateY(9%) rotate(var(--r))}to{transform:translateY(-5%) rotate(var(--r))}}
+#tale .glow{height:calc(46vh*var(--z,1));width:calc(26vh*var(--z,1));translate:-50% -50%;background:radial-gradient(closest-side,rgba(255,226,150,.95),rgba(255,176,70,.4) 45%,transparent);animation:glow 1.1s calc(var(--k,0)*-1s) ease-in-out infinite alternate}@keyframes glow{from{opacity:.35;transform:scale(.86)}to{opacity:1;transform:scale(1.08)}}
+#tale .fog{inset:35% -30% 0;background:radial-gradient(closest-side,rgba(255,60,30,.4),transparent);animation:fog 3s ease-in-out infinite alternate}@keyframes fog{from{transform:translateX(-6%);opacity:.4}to{transform:translateX(6%);opacity:1}}
+#tale .walk{--H:calc(var(--h)*1vh);height:var(--H);width:calc(var(--H)*var(--w)/var(--t));left:50%;translate:-50%;bottom:39.5%;overflow:hidden}#tale .walk i{height:100%;width:1200%;left:0;top:0;animation:walk var(--s) steps(12) infinite}@keyframes walk{to{transform:translateX(-100%)}}
+#tale .run{bottom:17%;left:calc(50% - 12vh)}
+#tale .shade{height:2.4vh;left:50%;bottom:39%;translate:-50%;background:radial-gradient(closest-side,rgba(30,10,4,.6),transparent)}
+#tale .halo{width:12vh;height:12vh;left:50%;bottom:51.5%;translate:-50%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,240,190,.55),rgba(255,226,150,.55) 72%,rgba(255,246,214,1) 84%,rgba(255,200,100,.35) 90%,transparent);animation:halo 2s ease-in-out infinite alternate}@keyframes halo{from{opacity:.75}to{opacity:1}}
+#tale p{position:absolute;z-index:1;left:50%;transform:translateX(-50%);bottom:max(96px,11vh);width:min(34em,100vw - 40px);text-align:center;font-size:clamp(20px,2.6vw,27px);line-height:1.35;text-wrap:balance;text-shadow:0 2px 12px #000,0 0 3px #000}
+#taleGo{position:absolute;z-index:2;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));font-size:17px;padding:8px 20px;min-width:112px}#taleGo:disabled{border-color:transparent;background:none;opacity:.75;cursor:default}
+@media (max-height:520px){#tale p{bottom:20px;width:calc(100vw - 320px)}}
+@media (prefers-reduced-motion:reduce){#tale :is(.bg,.who,.blade,.glow,.fog,.walk i,.halo){animation:none}}

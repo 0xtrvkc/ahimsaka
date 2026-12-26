@@ -21,7 +21,10 @@ async function bundle() {
   const js = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', write: false, target: 'es2022', plugins: [gz, worker], loader: { '.webp': 'dataurl' } });
   const css = await build({ entryPoints: ['src/style.css'], bundle: true, minify: true, write: false, loader: { '.woff2': 'dataurl', '.woff': 'empty' } });
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  // the opening story comes first and complete in words; its pictures follow one by one, then the game
+  const pics = ['night', 'sword', 'school', 'others', 'student', 'dusk', 'teacher', 'pupil', 'forest', 'killer', 'road', 'monk', 'runner'].map(n => `<style>.p-${n}{background-image:url(data:image/webp;base64,${readFileSync(`src/story/${n}.webp`).toString('base64')})}</style>`).join('\n');
   const html = readFileSync('src/index.html', 'utf8')
+    .replace('<!--TALE-->', () => readFileSync('src/tale.html', 'utf8') + pics)
     .replace('<!--CSS-->', () => `<style>${css.outputFiles[0].text}</style>`)
     .replace('<!--JS-->', () => `<script type="module">${code}</script>`);
   writeFileSync(OUT, html);

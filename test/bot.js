@@ -1,4 +1,5 @@
 // Paste into the page (or load through a test runner). Plays the real game code with no rendering, as fast as it can.
+if (!/tale/.test(location.search)) { window.tale?.end(); document.getElementById('tale')?.remove(); }
 window.bot = function (opts = {}) {
   const A = window.__ahimsaka, skill = opts.skill ?? 1, max = opts.max ?? 700, log = { hits: [], maps: new Set(), hind: new Set(), pw: {} }; window.__manual = true; A.start(); let t = 0, gear = 2, wait = 0; const dt = 1 / 60;
   const st = { ...A.S.power };

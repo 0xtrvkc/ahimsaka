@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Builder, solidMat, canvasTex, world, tinted, ready, flameT, PHONE } from './builder.js';
-import { severedFinger, makeCrow, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast } from './characters.js';
+import { severedFinger, makeCrow, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast, townsfolk } from './characters.js';
 import { obstacleMesh, KIND, BREAKABLE, SHARDS } from './obstacles.js';
 import { MAPS, JETAVANA, CHUNK, makeChunk } from './maps.js';
 import { opening, built } from './work.js';
@@ -19,7 +19,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- renderer ----------
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); }
-catch { $('intro').textContent = 'This browser can’t show 3D, so the game can’t start here. Try Chrome, Edge, Safari or Firefox.'; $('run').hidden = true; throw new Error('no webgl'); }
+catch { $('intro').textContent = 'This browser can’t show 3D, so the game can’t start here. Try Chrome, Edge, Safari or Firefox.'; $('run').hidden = true; window.tale?.end(); throw new Error('no webgl'); }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 // haze that builds up the way real air does: slowly at first, never quite solid
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
@@ -374,7 +374,7 @@ function phonePace(raw) {
 function render() { if (quality > 0) composer.render(); else renderer.render(scene, cam); }
 function advance(dt) { time += dt; if (mode !== 'pause' && mode !== 'over' && mode !== 'freed') step(dt); else if (mode === 'freed') { S.fin.t += dt; if (rnd() < dt * 22) burst((rnd() - .5) * 8, 5 + rnd() * 2, -rnd() * 8, 1, pick([0xffc6d6, 0xffe2ea]), .7, 1.5, 1.1); sparksStep(dt, 0); poseAhimsaka(hero, { phase: 0, kneel: 1 }, dt); cameraStep(dt); } }
 function loop(t) {
-  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (window.__manual) return; const dt = Math.min(.05, raw); if (dt <= 0) return; advance(dt); render(); if (PHONE) { if (mode === 'run') phonePace(raw); return; }
+  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (window.__manual || window.tale?.on) return; const dt = Math.min(.05, raw); if (dt <= 0) return; advance(dt); render(); if (PHONE) { if (mode === 'run') phonePace(raw); return; }
   if (mode === 'run' && raw < .2 && ++frames > 90) { slowT = raw > 1 / 28 ? slowT + raw : Math.max(0, slowT - raw * .5); if (slowT > 2.2 && quality > 0) { quality--; slowT = 0; frames = 0; if (quality === 0) renderer.shadowMap.autoUpdate = true, sun.shadow.mapSize.set(1024, 1024), sun.shadow.map?.dispose(), sun.shadow.map = null; resize(); } }
 }
 // ---------- getting ready, in small steps so that taps always work ----------
@@ -386,10 +386,10 @@ async function boot() {
   const seen = new Set(Object.values(world).map(u => u.value).filter(v => v?.isTexture)); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture) seen.add(v); });
   for (const t of seen) { if (t.image) renderer.initTexture(t); await breathe(); }
   await warm(scene); kan.root.visible = mother.visible = false; render(); await breathe();
-  up = true; $('run').textContent = 'Run'; requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); }); if (wanted) start();
+  up = true; $('run').textContent = 'Run'; requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); }); window.tale?.ready(); if (wanted) start();
   for (const id of Object.keys(BEASTS)) { const o = makeBeast(id); await warm(o.root); (pool['e' + id] ||= []).push(o); await breathe(30); }
   await built; for (const id of Object.keys(KIND)) if (!BEASTS[id]) { const o = obstacleMesh(id); await warm(o); (pool['e' + id] ||= []).push(o); await breathe(15); }
 }
 boot();
 // used by test/bot.js
-window.__ahimsaka = { spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };
+window.__ahimsaka = { townsfolk, poseAhimsaka, poseBuddha, spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };

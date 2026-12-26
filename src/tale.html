@@ -1,0 +1,18 @@
+<div id="tale" role="img" aria-label="The story so far, in five moving pictures">
+  <div class="sc" style="--i:0"><i class="bg p-night"></i><i class="glow" style="left:22%;top:34%"></i><i class="glow" style="left:78%;top:30%;--k:.5"></i><i class="glow" style="left:50%;top:44%;--k:.2;--z:1.6"></i><b class="blade p-sword" style="left:22%;top:34%;--r:-9deg"></b><b class="blade p-sword" style="left:78%;top:30%;--r:8deg"></b><b class="blade p-sword" style="left:50%;top:44%;--r:0deg;--z:1.6"></b><p>On the night he was born, every weapon in the city shone. His parents named him Ahimsaka, the Harmless One.</p></div>
+  <div class="sc" style="--i:1"><i class="bg p-school"></i><b class="who p-others" style="--h:46;--w:640;--t:560;--x:-26;--a:-3%;--b:3%;bottom:20%"></b><b class="who p-student" style="--h:70;--w:480;--t:640;--x:17;--a:5%;--b:-3%"></b><p>He grew up to be the best student in Takkasilā, and his classmates could not stand it.</p></div>
+  <div class="sc" style="--i:2"><i class="bg p-dusk"></i><b class="who near p-teacher" style="--h:76;--w:560;--t:680;--x:14;--a:3%;--b:-1%"></b><b class="who p-pupil" style="--h:52;--w:420;--t:560;--x:-24;--a:-4%;--b:0%"></b><p>They told his teacher lies. So his teacher asked for an impossible fee: a thousand fingers.</p></div>
+  <div class="sc" style="--i:3"><i class="bg p-forest"></i><i class="fog"></i><b class="who near p-killer" style="--h:78;--w:620;--t:720;--x:0;--a:0%;--b:0%"></b><p>He took them in the forest and wore them on a string. People called him Aṅgulimāla, Finger Garland.</p></div>
+  <div class="sc" style="--i:4"><i class="bg far p-road"></i><i class="shade" style="width:9vh;bottom:39%"></i><i class="shade" style="width:15vh;left:calc(50% - 12vh);bottom:18.5%"></i><i class="halo"></i><b class="walk" style="--h:20;--w:170;--t:380;--s:1.9s"><i class="p-monk"></i></b><b class="walk run" style="--h:37;--w:300;--t:440;--s:.72s"><i class="p-runner"></i></b><p>Then one day a monk came walking down the road, alone.</p></div>
+  <button id="taleGo" disabled>Loading…</button>
+</div>
+<script>
+// Runs before the game has arrived. The pictures move by themselves, so they never wait for the loading.
+window.tale = (() => {
+  const box = document.getElementById('tale'), go = document.getElementById('taleGo'); let ready = false, over = false, seen = false; try { seen = !!localStorage.getItem('ahimsaka.tale'); } catch { /* private mode */ }
+  const t = { on: true, end() { if (!t.on) return; t.on = false; try { localStorage.setItem('ahimsaka.tale', '1'); } catch { /* private mode */ } removeEventListener('keydown', key, true); box.classList.add('out'); setTimeout(() => box.remove(), 700); }, ready() { ready = true; if (seen || over) return t.end(); go.disabled = false; go.textContent = 'Skip'; } };
+  const key = e => { if (e.key === 'Tab') return; e.stopImmediatePropagation(); if (ready && ['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); t.end(); } };
+  addEventListener('keydown', key, true); box.onclick = () => { if (ready) t.end(); }; addEventListener('error', () => t.end()); addEventListener('unhandledrejection', () => t.end());
+  setTimeout(() => { over = true; if (ready) t.end(); }, 25500); return t;
+})();
+</script>
