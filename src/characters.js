@@ -47,7 +47,7 @@ export function makeAhimsaka() {
   const A = new Person(D3, 'ahimsaka', { skin: bodyMat('skin', { map: photo(skinA), roughness: .5 }, { times: [22, 22], bump: .55 }), cloth: bodyMat('cloth', { side: 2, roughness: .85 }, { a: 0x9c1a16, b: 0xc98a1e, times: [5, 1.6], bump: .9 }), hair: hairMat, eyes: eyeMat, robe: bodyMat('cloth', { side: 2, roughness: .88 }, { a: 0xb8611a, b: 0x93430f, times: [6, 4], bump: .9 }) }), P = { ...turned(A), A };
   const b = new Builder(3), sh = headOf(A, 'spine3');
   // sword: a short, broad-tipped iron blade, as on the reliefs at Sanchi
-  const pr = A.sk.palm.R, ac = A.sk.across.R, sword = P.sword = wear(A, 'handR', pr, ac, [0, 0, 1]);
+  const palm = V(...A.sk.palm.R), ac = V(...A.sk.across.R), fingers = V(...headOf(A, 'handR')).sub(V(...headOf(A, 'farmR'))).normalize(), grip = V(...headOf(A, 'handR')).addScaledVector(fingers, .085).addScaledVector(palm, .032), sword = P.sword = wear(A, 'handR', grip.toArray(), ac.negate().toArray(), fingers.toArray());
   b.cyl(LEATHER, [0, 0, 0], .0155, .0155, .13, [0, 0, 0], { m: 'leather' }).sph(0xa9812f, [0, .078, 0], [.026, .018, .026], [0, 0, 0], { m: 'brass' }).box(0xa9812f, [0, -.07, 0], [.03, .018, .1], [0, 0, 0], { m: 'brass' });
   const bl = new THREE.Shape([[-.022, -.08], [.022, -.08], [.02, -.36], [.036, -.54], [.026, -.63], [0, -.7], [-.026, -.63], [-.036, -.54], [-.02, -.36]].map(p => new THREE.Vector2(...p)));
   b.add(new THREE.ExtrudeGeometry(bl, { depth: .002, bevelEnabled: true, bevelThickness: .004, bevelSize: .007, bevelOffset: -.007, bevelSegments: 1 }).translate(0, 0, -.001).rotateY(P2), 0xb9bec2, [0, 0, 0], [0, 0, 0], 1, { m: 'steel' }); for (let i = 0; i < 5; i++) b.sph(0x5e0408, [(i % 2 ? -.0055 : .0055), -.46 - i * .045, (i % 3 - 1) * .014], [.002, .03, .013], [0, 0, 0], { m: 'wet', lo: 1 }); sword.add(b.mesh(metalMat));
@@ -72,11 +72,19 @@ const _q = new THREE.Quaternion(), _x = V(1, 0, 0), _z = V(0, 0, 1);
 /** Lays part of another movement over the pose just read. */
 function over(P, name, t, only, k) { const A = P.A; A.read(name, t, P.q2, P.p2); A.list.forEach((b, i) => { if (only.has(b.name)) A.q[i].slerp(P.q2[i], k); }); }
 const bend = (P, bone, axis, a) => { const i = P.A.list.indexOf(P.A.bone[bone]); P.A.q[i].multiply(_q.setFromAxisAngle(axis, a)); };
-/** Brings a raised elbow down beside the ribs, keeping its swing. */
-const _qp = new THREE.Quaternion(), _d = V(), _e = V(); function tuck(P, s, k) {
-  const A = P.A, at = n => A.q[A.list.indexOf(A.bone[n])], u = at('uarm' + s); _qp.identity(); for (const n of ['pelvis', 'spine1', 'spine2', 'spine3', 'clav' + s]) _qp.multiply(at(n)); _d.copy(A.bone['farm' + s].position).normalize().applyQuaternion(u).applyQuaternion(_qp);
-  const z = THREE.MathUtils.clamp(_d.z * .82, -.72, .62), x = (s === 'L' ? 1 : -1) * .26; _e.set(x, -Math.sqrt(Math.max(.05, 1 - x * x - z * z)), z).lerp(_d, 1 - k).normalize(); _q.setFromUnitVectors(_d, _e); u.premultiply(_qp).premultiply(_q).premultiply(_qp.invert());
+/** Puts an arm where we say: which way the upper arm and the forearm point, seen from his chest facing +z. k: how much. */
+const _w = new THREE.Quaternion(), _u = new THREE.Quaternion(), _f = new THREE.Quaternion(), _g = new THREE.Quaternion(), _mm = new THREE.Matrix4(), _h = V(), _y3 = V();
+const frame = (q, d, h) => q.setFromRotationMatrix(_mm.makeBasis(d, h, _y3.crossVectors(d, h)));
+function arm(P, s, up, fore, k) {
+  const A = P.A, at = n => A.q[A.list.indexOf(A.bone[n])], ur = V().copy(A.bone['farm' + s].position).normalize(), fr = V().copy(A.bone['wrist' + s].position).normalize(), hr = V().crossVectors(ur, fr).normalize();
+  up.normalize(); fore.normalize(); _h.crossVectors(up, fore).normalize(); _w.identity(); for (const n of ['pelvis', 'spine1', 'spine2', 'spine3', 'clav' + s]) _w.multiply(at(n));
+  frame(_u, up, _h).multiply(frame(_g, ur, hr).invert()); frame(_f, fore, _h).multiply(frame(_g, fr, hr).invert());
+  at('farm' + s).slerp(_g.copy(_u).invert().multiply(_f), k); at('uarm' + s).slerp(_g.copy(_w).invert().multiply(_u), k); for (const n of ['wrist', 'hand']) at(n + s).slerp(_g.identity(), k);
 }
+/** How far forward the recorded run swings this arm. */
+const swing = (P, s) => { const A = P.A; _w.identity(); for (const n of ['pelvis', 'spine1', 'spine2', 'spine3', 'clav' + s, 'uarm' + s]) _w.multiply(A.q[A.list.indexOf(A.bone[n])]); return _h.copy(A.bone['farm' + s].position).normalize().applyQuaternion(_w).z; };
+function runArms(P, k) { for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1, a = THREE.MathUtils.clamp(swing(P, s) * (s === 'L' ? .75 : .95), -.8, .6), e = a + 1.55 + a * .3; arm(P, s, V(x * .24, -Math.cos(a), Math.sin(a)), V(-x * .16, -Math.cos(e), Math.sin(e)), k); } }
+function rideArms(P, t) { const b = Math.sin(t) * .06; for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; arm(P, s, V(x * .3, -.92, .3 + b), V(-x * .34, -.12 + b, .92), 1); } }
 export function poseAhimsaka(P, st, dt) {
   const A = P.A, M = A.moves, turn = st.phase / (Math.PI * 2); let name = 'run', t = turn * M.run.dur;
   if (st.dead) { name = 'fall'; t = st.dead * 1.5; } else if (st.kneel) { name = 'kneel'; t = 1.2 + Math.sin(performance.now() / 1400) * .1; } else if (st.stand) { name = 'idle'; t = performance.now() / 1000; } else if (st.ride) { name = 'ride'; t = turn; }
@@ -84,8 +92,8 @@ export function poseAhimsaka(P, st, dt) {
   if (P.now !== name) { if (P.now) { A.list.forEach((b, i) => P.from[i].copy(b.quaternion)); P.fromP.copy(A.list[0].position).sub(A.hip); P.fade = 0; } P.now = name; P.side = Math.sin(st.phase) > 0; }
   if (name === 'leap') { // a runner's leap: the stride opens wide in the air, then gathers for the ground
     const k = THREE.MathUtils.clamp((9.8 - st.vy) / 19.6, 0, 1); A.read('run', (P.side ? .5 : 0) * M.run.dur + (.18 + k * .2) * M.run.dur); over(P, 'air', k * M.air.dur * .5, ARMS, .45); bend(P, 'spine1', _x, .1 + k * .12); A.p.y += .04;
-  } else A.read(name, t); if (name === 'run' || name === 'leap') { tuck(P, 'L', .85); tuck(P, 'R', .85); }
-  if (st.ride) { A.p.y += .98; A.p.z -= .27; for (const s of ['L', 'R']) { bend(P, 'thigh' + s, _z, s === 'L' ? .5 : -.5); } }
+  } else A.read(name, t); if (name === 'run' || name === 'leap') runArms(P, name === 'run' ? 1 : .7);
+  if (st.ride) { A.p.y += .98; A.p.z -= .27; for (const s of ['L', 'R']) { bend(P, 'thigh' + s, _z, s === 'L' ? .5 : -.5); } rideArms(P, st.phase * 2); }
   if (st.slash > 0 && !st.dead) { const u = 1 - st.slash; over(P, 'slash', (.2 + u * .42) * M.slash.dur, UPPER, Math.min(1, u * 9 + .3) * Math.min(1, st.slash * 5)); }
   P.fade = Math.min(1, P.fade + dt / (st.slide || st.air ? .09 : .16)); const f = P.fade * P.fade * (3 - 2 * P.fade); if (f < 1) { A.q.forEach((q, i) => q.slerpQuaternions(P.from[i], _q.copy(q), f)); A.p.lerpVectors(P.fromP, P.p2.copy(A.p), f); } A.toward(1);
   P.body.rotation.z = THREE.MathUtils.damp(P.body.rotation.z, st.lean || 0, 14, dt); if (P.robe.visible === P.cloth.visible) P.cloth.visible = !P.robe.visible;

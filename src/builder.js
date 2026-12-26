@@ -21,15 +21,17 @@ function guess(c) {
 }
 
 // ---------- the shader: three's own lighting, with scans, dirt in corners, worn edges and lamps that shine in the floor ----------
+/** True in the background worker, which shapes things but never draws them. */
+const WORKER = typeof document === 'undefined';
 const waits = []; export const ready = () => Promise.all(waits);
 function sheet(uri) {
-  const n = GRAINS.length, t = new THREE.DataArrayTexture(new Uint8Array(4 * n).fill(128), 1, 1, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const n = GRAINS.length, t = new THREE.DataArrayTexture(new Uint8Array(4 * n).fill(128), 1, 1, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; if (WORKER) return t;
   waits.push((async () => { const i = new Image(); i.src = uri; await i.decode(); const c = document.createElement('canvas'), w = c.width = i.width; c.height = i.height; const p = c.getContext('2d', { willReadFrequently: true }); p.drawImage(i, 0, 0); const d = p.getImageData(0, 0, w, i.height).data; t.dispose(); t.image = { data: new Uint8Array(d.buffer), width: w, height: w, depth: n }; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; })());
   return t;
 }
 /** Shared by every surface. Lamps hang over the road in rows, 10 m apart. */
 /** Phones get lighter shading and a drawing size that follows the frame rate. ?phone tries it on a computer. */
-export const PHONE = /[?&]phone/.test(location.search) || matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+export const PHONE = WORKER ? self.PHONE : /[?&]phone/.test(location.search) || matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 export const world = { uTone: { value: sheet(toneSheet) }, uBump: { value: sheet(bumpSheet) }, uRib: { value: 0 }, uRoof: { value: 7.3 }, uLamp: { value: new THREE.Color() }, uRimC: { value: new THREE.Color() }, uWet: { value: .5 }, uBed: { value: new THREE.Vector2(12, .4) } };
 function surface(o = {}, defs = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: !defs.ROAD, roughness: 1, metalness: 0, ...o }); m.defines = { ...m.defines, ...defs, ...(PHONE ? { LITE: 1 } : {}) };
@@ -127,7 +129,7 @@ export const tinted = o => surface(o, { HERO: 1 });
 
 // ---------- people: a photographed skin or woven cloth, lit like everything else ----------
 const pics = new THREE.TextureLoader();
-export const photo = (uri, o = {}) => { const t = pics.load(uri); waits.push(new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = uri; })); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; return Object.assign(t, o); };
+export const photo = (uri, o = {}) => { if (WORKER) return null; const t = pics.load(uri); waits.push(new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = uri; })); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PHONE ? 2 : 8; return Object.assign(t, o); };
 /** kind: skin, cloth, hair, crowd or plain. a, b: the two dyes of a piece of clothing. grain: which scan gives it a weave. */
 export function bodyMat(kind, o = {}, { a = 0xffffff, b = 0xffffff, grain = kind === 'cloth' ? 'cloth' : 'skin', times = [1, 1], bump = .5, rim = 1 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: .6, ...o }), K = kind.toUpperCase(), ca = new THREE.Color(a), cb = new THREE.Color(b); m.defines = { ...m.defines, [K]: 1, ...(PHONE ? { LITE: 1 } : {}) };
@@ -177,7 +179,11 @@ export function bodyMat(kind, o = {}, { a = 0xffffff, b = 0xffffff, grain = kind
         #endif
         vec3 wN = inverseTransformDirection(normal, viewMatrix), wV = normalize(cameraPosition - vWP); float dz = abs(fract((vWP.z - uRib) * .1 + .5) - .5) * 10.; vec2 up = vec2(-vWP.x * .55, max(.3, uRoof - vWP.y)); float d2 = dot(up, up);
         totalEmissiveRadiance += material.diffuseColor * uLamp * (clamp(dot(wN.xy, up) * inversesqrt(d2), 0., 1.) + .2) * 10. / (d2 + 7.) / (1. + dz * dz * .16) * ao;
-        float rk = pow(1. - clamp(dot(wN, wV), 0., 1.), 3.); totalEmissiveRadiance += uRimC * rk * (.5 + .5 * wN.y) * ao * .5 * uRimK; }`);
+        float rk = pow(1. - min(abs(dot(wN, wV)), 1.), 3.); vec3 rim = uRimC * rk * (.5 + .5 * wN.y) * ao * .5 * uRimK;
+        #ifdef CLOTH
+          rim *= material.diffuseColor * 1.6; // woven cloth glows in its own colour
+        #endif
+        totalEmissiveRadiance += rim; }`);
   };
   m.customProgramCacheKey = () => 'body' + K + (o.map ? 1 : 0); return m;
 }
@@ -202,7 +208,7 @@ function bevelled(w, h, d) {
 }
 const RAYS = Array.from({ length: 12 }, (_, i) => { const y = 1 - (i + .5) / 6, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
 /** Dark corners: fills a coarse grid with the shape, then looks around from every point. */
-function corners(pos, nor, out) {
+function corners(pos, P, N, out) {
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
   const big = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]), cell = Math.max(.035, big > 20 ? .3 : big / 44), n = [0, 1, 2].map(k => Math.ceil((hi[k] - lo[k]) / cell) + 1), grid = new Uint8Array(n[0] * n[1] * n[2]), stands = lo[1] > -.12 && lo[1] < .2 || big > 20;
   const id = (x, y, z) => { const a = Math.floor((x - lo[0]) / cell), b = Math.floor((y - lo[1]) / cell), c = Math.floor((z - lo[2]) / cell); return a < 0 || b < 0 || c < 0 || a >= n[0] || b >= n[1] || c >= n[2] ? -1 : a + n[0] * (b + n[1] * c); };
@@ -210,8 +216,8 @@ function corners(pos, nor, out) {
     const u = Math.hypot(pos[t + 3] - pos[t], pos[t + 4] - pos[t + 1], pos[t + 5] - pos[t + 2]), v = Math.hypot(pos[t + 6] - pos[t], pos[t + 7] - pos[t + 1], pos[t + 8] - pos[t + 2]), k = Math.min(40, Math.ceil(Math.max(u, v) / cell) + 1);
     for (let a = 0; a <= k; a++) for (let b = 0; b <= k - a; b++) { const p = a / k, q = b / k, r = 1 - p - q, i = id(pos[t] * r + pos[t + 3] * p + pos[t + 6] * q, pos[t + 1] * r + pos[t + 4] * p + pos[t + 7] * q, pos[t + 2] * r + pos[t + 5] * p + pos[t + 8] * q); if (i >= 0) grid[i] = 1; }
   }
-  for (let i = 0; i < pos.length; i += 3) {
-    let open = 0, all = 0; const nx = nor[i], ny = nor[i + 1], nz = nor[i + 2], x = pos[i] + nx * cell * 1.5, y = pos[i + 1] + ny * cell * 1.5, z = pos[i + 2] + nz * cell * 1.5;
+  for (let i = 0, j = 0; i < P.length; i += 3, j += 4) {
+    let open = 0, all = 0; const nx = N[j] / 127, ny = N[j + 1] / 127, nz = N[j + 2] / 127, x = P[i] + nx * cell * 1.5, y = P[i + 1] + ny * cell * 1.5, z = P[i + 2] + nz * cell * 1.5;
     for (const [a, b, c] of RAYS) { const f = a * nx + b * ny + c * nz; if (f < .12) continue; all += f; let free = 1; for (let s = 0; s < 5; s++) { const d = cell * (.4 + s * 1.3), yy = y + b * d, g = id(x + a * d, yy, z + c * d); if ((g >= 0 && grid[g]) || (stands && yy < 0)) { free = s / 6; break; } } open += f * free; }
     out[(i / 3) * 4] = Math.round(255 * Math.min(1, big > 20 ? .5 + .62 * (all ? open / all : 1) : .16 + (all ? open / all : 1)));
   }
@@ -269,10 +275,20 @@ export class Builder {
     g.computeVertexNormals(); return this.add(g, c, undefined, undefined, 1, o);
   }
   mesh(mat = solidMat, shadow = true) {
-    const mk = (l, m) => { let g = mergeGeometries(l); if (m !== glowMat) corners(g.attributes.position.array, g.attributes.normal.array, g.attributes.aWear.array); g = weld(g); g.computeBoundingSphere(); const me = new THREE.Mesh(g, m); if (m !== glowMat && shadow) me.castShadow = true; me.receiveShadow = m !== glowMat; return me; };
-    const a = this.parts.length && mk(this.parts, mat), b = this.glow.length && mk(this.glow, glowMat); this.parts = []; this.glow = []; const fire = this.fires?.length && fireMesh(this.fires); this.fires = [];
-    const out = a || b || fire; if (a && b) a.add(b); if (fire && out !== fire) out.add(fire); return out;
+    return raise(this.data(), mat, shadow);
   }
+  /** Everything collected so far as plain arrays, which a worker can hand over. */
+  data() {
+    const cook = (l, solid) => { if (!l.length) return null; const m = mergeGeometries(l), g = weld(m); if (solid) corners(m.attributes.position.array, g.attributes.position.array, g.attributes.normal.array, g.attributes.aWear.array); return packed(g); };
+    const d = { a: cook(this.parts, true), b: cook(this.glow), fires: this.fires || [] }; this.parts = []; this.glow = []; this.fires = []; return d;
+  }
+}
+/** A geometry as plain arrays, and back again. */
+export function packed(g) { g.computeBoundingSphere(); const s = g.boundingSphere; return { at: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]), ix: g.index.array, s: [...s.center.toArray(), s.radius] }; }
+export function opened(d) { const g = new THREE.BufferGeometry(); for (const [k, a, n, z] of d.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(d.ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...d.s), d.s[3]); return g; }
+export function raise(d, mat = solidMat, shadow = true) {
+  const mk = (p, m) => { const me = new THREE.Mesh(opened(p), m); me.castShadow = m !== glowMat && shadow; me.receiveShadow = m !== glowMat; return me; };
+  const a = d.a && mk(d.a, mat), b = d.b && mk(d.b, glowMat), fire = d.fires.length && fireMesh(d.fires), out = a || b || fire; if (a && b) a.add(b); if (fire && out !== fire) out.add(fire); return out;
 }
 const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 14, 10), ICO = new THREE.IcosahedronGeometry(1, 1), TINY = new THREE.SphereGeometry(1, 6, 4), FEW = new THREE.SphereGeometry(1, 9, 6);
 

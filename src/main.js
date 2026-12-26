@@ -6,7 +6,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Builder, solidMat, canvasTex, world, tinted, ready, flameT, PHONE } from './builder.js';
 import { severedFinger, makeCrow, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast } from './characters.js';
 import { obstacleMesh, KIND, BREAKABLE, SHARDS } from './obstacles.js';
-import { MAPS, JETAVANA, CHUNK, makeChunk, prepAll } from './maps.js';
+import { MAPS, JETAVANA, CHUNK, makeChunk } from './maps.js';
+import { opening, built } from './work.js';
 import { audio } from './audio.js';
 import { GOAL, INTRO, POWERS, HINDRANCES, DEATHS, DEATH_CLOSERS, HIT_LINES, ENDING, WHO, OPENING, SIGHT, PLACETALK, POWERTALK, HINDTALK, HURTTALK, NEARTALK, SMASHTALK, RAGETALK, COUNTTALK, IDLE } from './lore.js';
 
@@ -187,7 +188,8 @@ let introI = 0; function introStep() { $('intro').textContent = INTRO[introI]; }
 function bestLine() { const b = store.get('best'); $('best').textContent = b ? `Best score ${b.score.toLocaleString('en')}. Most fingers ${b.fingers}.${b.freed ? ` Set free ${b.freed === 1 ? 'once' : b.freed + ' times'}.` : ''}` : ''; }
 
 function toMenu() { mode = 'menu'; clearWorld(); S = fresh(); S.v = 9; hero.robe.visible = false; hero.sword.visible = true; hero.beads.parent.visible = true; hero.root.rotation.y = 0; monk.root.rotation.y = 0; mother.visible = false; hero.beads.count = 30; curMap = null; $('hud').hidden = true; $('veil').style.opacity = 0; document.body.classList.remove('running', 'opening'); hide($('cap')); $('rage').hidden = true; screen('menu'); bestLine(); gearUI(); fillChunks(); setLook(mapAt(0), 1); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); audio.run(false); }
-function start() { audio.init(); clearWorld(); S = fresh(); mode = 'run'; hero.robe.visible = false; hero.sword.visible = true; hero.beads.parent.visible = true; hero.root.rotation.set(0, 0, 0); monk.root.rotation.y = 0; mother.visible = false; curMap = null; $('veil').style.opacity = 0; $('hud').hidden = false; document.body.classList.add('running'); screen(null); document.activeElement?.blur(); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); gearUI(); fillChunks(); setLook(mapAt(0), 1); audio.run(true); for (const c of crows) c.t = 9; S.seed = Math.floor(rnd() * 5); $('rage').hidden = false; ui.ch = -1; if (!calm && !window.__manual) { S.open = OPEN; document.body.classList.add('opening'); } hide($('cap')); S.barkT = 0; bark(pick(OPENING), true); }
+let up = false, wanted = false;
+function start() { audio.init(); if (!up) { wanted = true; $('run').textContent = 'Loading…'; return; } clearWorld(); S = fresh(); mode = 'run'; hero.robe.visible = false; hero.sword.visible = true; hero.beads.parent.visible = true; hero.root.rotation.set(0, 0, 0); monk.root.rotation.y = 0; mother.visible = false; curMap = null; $('veil').style.opacity = 0; $('hud').hidden = false; document.body.classList.add('running'); screen(null); document.activeElement?.blur(); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); gearUI(); fillChunks(); setLook(mapAt(0), 1); audio.run(true); for (const c of crows) c.t = 9; S.seed = Math.floor(rnd() * 5); $('rage').hidden = false; ui.ch = -1; if (!calm && !window.__manual) { S.open = OPEN; document.body.classList.add('opening'); } hide($('cap')); S.barkT = 0; bark(pick(OPENING), true); }
 const OPEN = 3.4;
 function pause(v) { if (v && (mode === 'run' || mode === 'fin')) { S.was = mode; mode = 'pause'; screen('pause'); if (PHONE && pace.fps) { $('fps').hidden = false; $('fps').textContent = `Speed ${pace.fps} frames a second, sharpness ${Math.round(sharp / 1.75 * 100)}%`; } audio.suspend(true); $('resume').focus(); } else if (!v && mode === 'pause') { mode = S.was; screen(null); document.activeElement?.blur(); audio.suspend(false); } }
 function results(title, text, freed) {
@@ -375,6 +377,19 @@ function loop(t) {
   requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (window.__manual) return; const dt = Math.min(.05, raw); if (dt <= 0) return; advance(dt); render(); if (PHONE) { if (mode === 'run') phonePace(raw); return; }
   if (mode === 'run' && raw < .2 && ++frames > 90) { slowT = raw > 1 / 28 ? slowT + raw : Math.max(0, slowT - raw * .5); if (slowT > 2.2 && quality > 0) { quality--; slowT = 0; frames = 0; if (quality === 0) renderer.shadowMap.autoUpdate = true, sun.shadow.mapSize.set(1024, 1024), sun.shadow.map?.dispose(), sun.shadow.map = null; resize(); } }
 }
-resize(); toMenu(); prepAll(); requestAnimationFrame(loop);
+// ---------- getting ready, in small steps so that taps always work ----------
+const breathe = (ms = 0) => new Promise(r => setTimeout(r, ms));
+/** Lets the graphics card prepare the materials of o on its own time, before anyone needs them. */
+function warm(o) { const was = renderer.getRenderTarget(); if (quality > 0) renderer.setRenderTarget(composer.renderTarget1); const p = renderer.compileAsync(o, cam, scene); renderer.setRenderTarget(was); return p; }
+async function boot() {
+  resize(); await opening; toMenu(); await ready(); kan.root.visible = mother.visible = true; await breathe();
+  const seen = new Set(Object.values(world).map(u => u.value).filter(v => v?.isTexture)); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture) seen.add(v); });
+  for (const t of seen) { if (t.image) renderer.initTexture(t); await breathe(); }
+  await warm(scene); kan.root.visible = mother.visible = false; render(); await breathe();
+  up = true; $('run').textContent = 'Run'; requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); }); if (wanted) start();
+  for (const id of Object.keys(BEASTS)) { const o = makeBeast(id); await warm(o.root); (pool['e' + id] ||= []).push(o); await breathe(30); }
+  await built; for (const id of Object.keys(KIND)) if (!BEASTS[id]) { const o = obstacleMesh(id); await warm(o); (pool['e' + id] ||= []).push(o); await breathe(15); }
+}
+boot();
 // used by test/bot.js
 window.__ahimsaka = { spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };

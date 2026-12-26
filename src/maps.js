@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, solidMat, roadMat, canvasTex, thrift, PHONE } from './builder.js';
-import { Garden } from './plants.js';
+import { Builder, raise, solidMat, roadMat, canvasTex, thrift, PHONE } from './builder.js';
+import { Garden, planted } from './plants.js';
 import { townsfolk } from './characters.js';
 export const CHUNK = 30, ROAD = 7.4;
 const P = Math.PI, SIDES = [-1, 1], V2 = (x, y) => new THREE.Vector2(x, y);
@@ -181,15 +181,18 @@ function base(M) {
   if (built[M.id]) return built[M.id]; const mk = (draw, rx, ry, bed, wet, glow, G) => { const map = canvasTex(512, 512, draw, rx, ry), m = roadMat({ map }); m.userData = { bed, wet }; if (glow) { m.emissiveMap = map; m.emissive = new THREE.Color(...G); } return m; };
   return built[M.id] = { variants: [], road: mk(M.road, 1, 4, M.bed, M.wet, M.roadGlow, [.5, .16, .06]), verge: mk(M.verge, 26, 3, M.vbed, M.wet * .6, M.vergeGlow, [.9, .36, .14]) };
 }
-export function prepMap(M, v) {
-  const p = base(M); if (p.variants[v]) return p; const b = new Builder(M.id.length * 100 + v * 17 + 5), r = b.r, G = new Garden(b); thrift.on = PHONE; M.build(b, v, G);
+/** The shapes of one stretch of road, as plain arrays. */
+export function mapData(M, v) {
+  const b = new Builder(M.id.length * 100 + v * 17 + 5), r = b.r, G = new Garden(b); thrift.on = PHONE; M.build(b, v, G);
   // a low, uneven kerb of field stones
   for (const s of SIDES) for (let z = -15; z < 15;) { const l = .5 + r() * .8, c = new THREE.Color(M.ground).offsetHSL((r() - .5) * .02, 0, (r() - .5) * .09); b.box(c.getHex(), [s * (ROAD / 2 + .14 + (r() - .5) * .07), .02 + r() * .05, z + l / 2], [.26 + r() * .12, .2, l - .05], [(r() - .5) * .08, (r() - .5) * .14, (r() - .5) * .14], { m: 'rock' }); z += l; }
-  const side = v === 1 ? 1 : -1, z = 14 - 6 * (v === 1), X = M.id === 'jetavana' ? 8.6 : 5.35, t = M.signs[v % M.signs.length]; signPost(b, side, z, X); thrift.on = false; const mesh = b.mesh(solidMat), sg = sign(t, ...M.paper).clone(); sg.position.set(side * X, 2.15, z + .01); mesh.add(sg);
-  for (const m of G.meshes(PHONE ? 46 : 0)) mesh.add(m); for (const [n, x, y, z, a] of G.folk || []) { const m = townsfolk(n); m.position.set(x, y, z); m.rotation.y = a; mesh.add(m); } p.variants[v] = mesh; return p;
+  const side = v === 1 ? 1 : -1, z = 14 - 6 * (v === 1), X = M.id === 'jetavana' ? 8.6 : 5.35, t = v % M.signs.length; signPost(b, side, z, X); thrift.on = false; return { b: b.data(), g: G.data(), folk: G.folk || [], side, z, X, t };
 }
-/** Builds every map a piece at a time while the menu is up, so nothing stalls mid-run. */
-export function prepAll() { const q = [...MAPS, JETAVANA].flatMap(M => [0, 1, 2].map(v => [M, v])); const next = () => { const j = q.shift(); if (!j) return; prepMap(...j); setTimeout(next, 60); }; setTimeout(next, 300); }
+export function prepMap(M, v, d) {
+  const p = base(M); if (p.variants[v]) return p; const { b, g, folk, side, z, X, t } = d || mapData(M, v), mesh = raise(b), sg = sign(M.signs[t], ...M.paper).clone(); sg.position.set(side * X, 2.15, z + .01); mesh.add(sg);
+  for (const m of planted(g, PHONE ? 46 : 0)) mesh.add(m); for (const [n, x, y, z, a] of folk) { const m = townsfolk(n); m.position.set(x, y, z); m.rotation.y = a; mesh.add(m); } p.variants[v] = mesh; return p;
+}
+export const PLACES = [...MAPS, JETAVANA];
 const RG = new THREE.PlaneGeometry(ROAD, CHUNK).rotateX(-P / 2), VG = new THREE.PlaneGeometry(260, CHUNK).rotateX(-P / 2).translate(0, -.04, 0);
 export function makeChunk(M, v) {
   const p = prepMap(M, v), g = new THREE.Group(), r = new THREE.Mesh(RG, p.road), w = new THREE.Mesh(VG, p.verge); r.receiveShadow = w.receiveShadow = true;

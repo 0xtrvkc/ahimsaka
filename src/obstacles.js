@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Builder, solidMat, bodyMat } from './builder.js';
-import { Garden } from './plants.js';
+import { Builder, raise, bodyMat } from './builder.js';
+import { Garden, planted } from './plants.js';
 import { BEAST } from './characters.js';
 const TIMBER = 0x7a5636, DARK = 0x4a3222, BAMBOO = 0xa08a4c, STONE = 0xc2b498, SAND = 0xcab38c, BRICK = 0x96543a, IRON = 0x55504e, ROPE = 0xa88c5c, STRAW = 0xc0a05c, GOLD = 0xc79a42, P = Math.PI, S2 = [-1, 1];
 const DYES = [0x8f2a22, 0xc78a22, 0x2c4a6e, 0x7a3350, 0x54602c];
@@ -40,7 +40,10 @@ const DEF = {
 export const KIND = Object.fromEntries(Object.entries(DEF).map(([k, v]) => [k, v[0]]));
 export const BREAKABLE = new Set(['jars', 'fence', 'manuscripts', 'crates', 'cloth', 'shade']);
 const cache = {};
-export function obstacleMesh(id) {
-  if (!cache[id]) { const [, make, body, grain] = DEF[id], b = new Builder(id.length * 31 + id.charCodeAt(0)), G = new Garden(b), g = new THREE.Group(); make(b, G); g.add(...[b.mesh(solidMat), ...G.meshes()].filter(Boolean)); if (body) { const m = new THREE.Mesh(BEAST.mesh[body], bodyMat('crowd', { roughness: .92, color: body === 'termite' ? 0xb09a8c : 0xffffff }, { grain, times: [9, 9], bump: 1.5, rim: .5 })); m.castShadow = m.receiveShadow = true; g.add(m); } cache[id] = g; }
-  return cache[id].clone();
+/** The shapes of one obstacle, as plain arrays. */
+export function obstacleData(id) { const b = new Builder(id.length * 31 + id.charCodeAt(0)), G = new Garden(b); DEF[id][1](b, G); return { b: b.data(), g: G.data() }; }
+export function prepObstacle(id, d) {
+  if (!cache[id]) { const [, , body, grain] = DEF[id], g = new THREE.Group(); d ||= obstacleData(id); g.add(...[raise(d.b), ...planted(d.g)].filter(Boolean)); if (body) { const m = new THREE.Mesh(BEAST.mesh[body], bodyMat('crowd', { roughness: .92, color: body === 'termite' ? 0xb09a8c : 0xffffff }, { grain, times: [9, 9], bump: 1.5, rim: .5 })); m.castShadow = m.receiveShadow = true; g.add(m); } cache[id] = g; }
+  return cache[id];
 }
+export const obstacleMesh = id => prepObstacle(id).clone();

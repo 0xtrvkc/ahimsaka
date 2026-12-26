@@ -1,10 +1,10 @@
 // Everything is synthesised: monks chanting the Aṅgulimāla Paritta (chant.js) over a drone, a low drum that follows the running speed, and bells.
-import { chant, RATE, BEAT, STEPS } from './chant.js';
+import { RATE, BEAT, STEPS } from './chant.js';
 let ac, master, music, droneGain, noiseBuf, on = true, step = 0, nextT = 0, root = 110, tempo = 0, mood = 0, playing = false, drones = [], choir, choirGain, verse, hushed = false;
 // the monks sit on the drone's note, or a fourth or fifth above it when the drone is too low for a voice
 const pace = () => [1, 4 / 3, 1.5].map(k => root * k / 110).sort((a, b) => Math.abs(a - 1) - Math.abs(b - 1))[0], level = () => hushed ? .0001 : playing ? .62 : .36;
-// The verse is sung once, quietly, while the title page is up, so it is ready before anyone runs.
-if (typeof window !== 'undefined') setTimeout(() => { verse = chant().then(v => { verse = v; if (ac) join(); return v; }); }, 900);
+// The verse is sung once in the background (work.js), and joins in when it is ready.
+export function setVerse(v) { verse = v; if (ac) join(); }
 function join() {
   if (choir || !Array.isArray(verse)) return; const b = ac.createBuffer(2, verse[0].length, RATE); b.copyToChannel(verse[0], 0); b.copyToChannel(verse[1], 1); verse = null;
   choir = ac.createBufferSource(); choir.buffer = b; choir.loop = true; choir.playbackRate.value = pace(); const air = ac.createBiquadFilter(), low = ac.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 1700; air.gain.value = 7; low.type = 'highpass'; low.frequency.value = 70;

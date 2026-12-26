@@ -1,6 +1,6 @@
 // Leaves as cut-out pictures and scanned things (rocks, pots, baskets, roots). Each stretch of road merges its own into one mesh of each.
 import * as THREE from 'three';
-import { bodyMat, photo, PHONE } from './builder.js';
+import { bodyMat, photo, PHONE, packed, opened } from './builder.js';
 import { unpack, inflate } from './people.js';
 import propsBin from './pack/props.bin';
 import propsPic from './pack/props.webp';
@@ -37,13 +37,21 @@ export class Garden {
   vines(x, y, z, w, l, a = 0) { const c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2; return this.strip('vine', [[[x - c, y - l, z - s], [x + c, y - l, z + s]], [[x - c, y, z - s], [x + c, y, z + s]]], [0, .5, .85], 0xffffff, [.9, .5], 0); }
   /** A scanned thing. s: its longest side in metres. sq: how much to stretch it, as [x, y, z]. */
   prop(id, x, y, z, s = 1, ry = this.r() * 6.28, tint = 0xffffff, sq = [1, 1, 1], rx = 0, rz = 0) { this.props.push([id, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(...sq).multiplyScalar(s)), new THREE.Color(tint)]); return this; }
-  /** far: beyond this many metres only the larger scanned things are drawn. */
-  meshes(far) {
-    if (far && this.props.length) { const all = this.props, near = this.meshes(), l = new THREE.LOD(); l.addLevel(near.pop(), 0); this.props = all.filter(([, m]) => m.getMaxScaleOnAxis() > .9); this.I = []; l.addLevel(this.props.length ? this.meshes().pop() : new THREE.Object3D(), far); return [...near, l]; }
-    const out = []; if (this.I.length) { const g = new THREE.BufferGeometry(), at = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, !(a instanceof Float32Array))); at('position', new Float32Array(this.P), 3); at('normal', Int8Array.from(this.N, v => Math.round(v * 127)), 3); at('uv', Uint16Array.from(this.U, v => Math.round(v * 65535)), 2); at('color', Uint8Array.from(this.C, v => Math.round(Math.max(0, Math.min(1, v)) * 255)), 4); at('sway', new Float32Array(this.S), 1); g.setIndex(this.I); g.computeBoundingSphere(); const m = new THREE.Mesh(g, leafMat); m.castShadow = m.receiveShadow = true; out.push(m); }
-    if (this.props.length) { let n = 0, k = 0; for (const [id] of this.props) { n += D.mesh[id].attributes.position.count; k += D.mesh[id].index.count; } const P = new Float32Array(n * 3), N = new Int8Array(n * 4), U = new Uint16Array(n * 2), C = new Uint8Array(n * 4), I = n < 65536 ? new Uint16Array(k) : new Uint32Array(k); let o = 0, q = 0; const nm = new THREE.Matrix3();
-      for (const [id, m, c] of this.props) { const g = D.mesh[id], p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv.array, cc = g.attributes.color.array; nm.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(P, (o + i) * 3); _n.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); N[(o + i) * 4] = _n.x * 127; N[(o + i) * 4 + 1] = _n.y * 127; N[(o + i) * 4 + 2] = _n.z * 127; U[(o + i) * 2] = u[i * 2]; U[(o + i) * 2 + 1] = u[i * 2 + 1]; C[(o + i) * 4] = c.r * 255; C[(o + i) * 4 + 1] = c.g * 255; C[(o + i) * 4 + 2] = c.b * 255; C[(o + i) * 4 + 3] = cc[i * 4 + 3]; } const x = g.index.array; for (let i = 0; i < x.length; i++) I[q++] = x[i] + o; o += p.count; }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, propMat); m.castShadow = m.receiveShadow = true; out.push(m); }
-    return out;
+  /** Everything as plain arrays, which a worker can hand over. */
+  data() {
+    let leaf = null; if (this.I.length) { const g = new THREE.BufferGeometry(), at = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k, !(a instanceof Float32Array))); at('position', new Float32Array(this.P), 3); at('normal', Int8Array.from(this.N, v => Math.round(v * 127)), 3); at('uv', Uint16Array.from(this.U, v => Math.round(v * 65535)), 2); at('color', Uint8Array.from(this.C, v => Math.round(Math.max(0, Math.min(1, v)) * 255)), 4); at('sway', new Float32Array(this.S), 1); g.setIndex(this.I); leaf = packed(g); }
+    return { leaf, props: this.props.map(([id, m, c]) => [id, m.elements, c.getHex()]) };
   }
+  meshes(far) { return planted(this.data(), far); }
+}
+/** far: beyond this many metres only the larger scanned things are drawn. */
+export function planted(d, far) {
+  const out = [], list = d.props.map(([id, m, c]) => [id, new THREE.Matrix4().fromArray(m), new THREE.Color(c)]); if (d.leaf) { const m = new THREE.Mesh(opened(d.leaf), leafMat); m.castShadow = m.receiveShadow = true; out.push(m); }
+  if (list.length) { const near = scanned(list); if (far) { const l = new THREE.LOD(), big = list.filter(([, m]) => m.getMaxScaleOnAxis() > .9); l.addLevel(near, 0); l.addLevel(big.length ? scanned(big) : new THREE.Object3D(), far); out.push(l); } else out.push(near); }
+  return out;
+}
+function scanned(list) {
+  let n = 0, k = 0; for (const [id] of list) { n += D.mesh[id].attributes.position.count; k += D.mesh[id].index.count; } const P = new Float32Array(n * 3), N = new Int8Array(n * 4), U = new Uint16Array(n * 2), C = new Uint8Array(n * 4), I = n < 65536 ? new Uint16Array(k) : new Uint32Array(k); let o = 0, q = 0; const nm = new THREE.Matrix3();
+      for (const [id, m, c] of list) { const g = D.mesh[id], p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv.array, cc = g.attributes.color.array; nm.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(P, (o + i) * 3); _n.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); N[(o + i) * 4] = _n.x * 127; N[(o + i) * 4 + 1] = _n.y * 127; N[(o + i) * 4 + 2] = _n.z * 127; U[(o + i) * 2] = u[i * 2]; U[(o + i) * 2 + 1] = u[i * 2 + 1]; C[(o + i) * 4] = c.r * 255; C[(o + i) * 4 + 1] = c.g * 255; C[(o + i) * 4 + 2] = c.b * 255; C[(o + i) * 4 + 3] = cc[i * 4 + 3]; } const x = g.index.array; for (let i = 0; i < x.length; i++) I[q++] = x[i] + o; o += p.count; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, propMat); m.castShadow = m.receiveShadow = true; return m;
 }
