@@ -4,12 +4,12 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Builder, solidMat, canvasTex, world, tinted, ready, flameT, PHONE } from './builder.js';
-import { severedFinger, makeCrow, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast, townsfolk } from './characters.js';
+import { severedFinger, makeCrow, dress, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast, townsfolk } from './characters.js';
 import { obstacleMesh, KIND, SHAPES, BREAKABLE, SHARDS } from './obstacles.js';
 import { MAPS, JETAVANA, CHUNK, makeChunk } from './maps.js';
 import { opening, built } from './work.js';
 import { audio } from './audio.js';
-import { GOAL, INTRO, POWERS, HINDRANCES, DEATHS, DEATH_CLOSERS, HIT_LINES, ENDING, WHO, OPENING, SIGHT, PLACETALK, POWERTALK, HINDTALK, HURTTALK, NEARTALK, SMASHTALK, RAGETALK, COUNTTALK, IDLE } from './lore.js';
+import { MONK, GOAL, INTRO, POWERS, HINDRANCES, DEATHS, DEATH_CLOSERS, HIT_LINES, ENDING, WHO, OPENING, SIGHT, PLACETALK, POWERTALK, HINDTALK, HURTTALK, NEARTALK, SMASHTALK, RAGETALK, COUNTTALK, IDLE } from './lore.js';
 
 const $ = id => document.getElementById(id), damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const LANE = 2.35, MAPLEN = 420, AHEAD = PHONE ? 5 : 6, rnd = Math.random, pick = a => a[Math.floor(rnd() * a.length)];
@@ -69,6 +69,8 @@ const slashFx = new THREE.Mesh(new THREE.RingGeometry(.9, 1.85, 40, 1, 0, 2.7), 
 // ---------- instanced things: fingers, lotuses, sparks ----------
 const dummy = new THREE.Object3D(), FN = 260;
 const [fingerMesh, fingerFar] = [0, 1].map(far => { const b = new Builder(2); severedFinger(b, far); const mat = tinted({ emissive: 0xff9a6a, emissiveIntensity: .07 }); const m = new THREE.InstancedMesh(b.mesh(mat).geometry, mat, FN); m.frustumCulled = false; m.castShadow = !far; scene.add(m); return m; });
+/** The monk's flowers: white lotuses with a gold heart, held up in the air. */
+const bloomMesh = (() => { const b = new Builder(6); for (let r = 0; r < 2; r++) for (let i = 0; i < 7; i++) { const a = i * .8976 + r * .45, k = r ? .11 : .21; b.sph(r ? 0xffffff : 0xe4eeff, [Math.cos(a) * k, (r ? .1 : .02), Math.sin(a) * k], [.19, .035, .085], [0, -a, r ? 1.05 : .55], { ao: 0, lo: 1 }); } b.sph(0xffc21a, [0, .06, 0], [.09, .08, .09], [0, 0, 0], { lo: 1 }); const m = new THREE.InstancedMesh(b.mesh().geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, emissive: 0xffe9b0, emissiveIntensity: .34 }), FN); m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
 const jewelMesh = (() => { const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.34), new THREE.MeshStandardMaterial({ color: 0xff2a5a, emissive: 0xff1a4a, emissiveIntensity: .9, roughness: .15, flatShading: true }), 60); m.frustumCulled = false; scene.add(m); return m; })();
 const lotusMesh = (() => { const b = new Builder(4); for (let r = 0; r < 2; r++) for (let i = 0; i < 8; i++) { const a = i * .785 + r * .39, k = r ? .13 : .24; b.sph(r ? 0xffd9e4 : 0xf58fb0, [Math.cos(a) * k, .08 + r * .07, Math.sin(a) * k], [.17, .035, .075], [0, -a, r ? .85 : .4], { ao: 0 }); } b.sph(0xffc83a, [0, .13, 0], [.07, .06, .07]); const m = new THREE.InstancedMesh(b.mesh().geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, emissive: 0xff8fb0, emissiveIntensity: .3 }), 40); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; })();
 const SPN = 260, sparks = Array.from({ length: SPN }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 1, g: 9 })); let spI = 0;
@@ -95,7 +97,10 @@ const dangerMat = new THREE.MeshBasicMaterial({ map: dangerTex, transparent: tru
 // Gold light on the road and a sword in the air: this can be cut. Red light: it cannot.
 const cutMat = dangerMat.clone(); cutMat.color.setRGB(1, 1, 1); cutMat.toneMapped = false; cutMat.opacity = .8; cutMat.map = canvasTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(255,214,90,.95)'); r.addColorStop(.55, 'rgba(255,190,40,.7)'); r.addColorStop(1, 'rgba(255,170,20,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
 const cutPic = canvasTex(128, 128, c => { c.translate(64, 64); const g = c.createRadialGradient(0, 0, 8, 0, 0, 64); g.addColorStop(0, 'rgba(40,14,2,.85)'); g.addColorStop(.7, 'rgba(40,14,2,.7)'); g.addColorStop(.74, 'rgba(255,201,60,1)'); g.addColorStop(.84, 'rgba(255,201,60,1)'); g.addColorStop(.88, 'rgba(255,170,40,.35)'); g.addColorStop(1, 'rgba(255,170,40,0)'); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); c.rotate(Math.PI / 4); c.fillStyle = '#fff1c4'; c.beginPath(); c.moveTo(0, -42); c.lineTo(7, -31); c.lineTo(5, 12); c.lineTo(-5, 12); c.lineTo(-7, -31); c.fill(); c.fillStyle = '#ffc93c'; c.fillRect(-14, 12, 28, 6); c.fillRect(-3.5, 18, 7, 16); });
-const cutMarks = Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cutPic, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.visible = false; s.renderOrder = 5; scene.add(s); return s; }), REACH = () => 6.5 + S.v * .06;
+// For the monk the same gold light means a living thing: an open hand instead of a sword.
+const calmPic = canvasTex(128, 128, c => { c.translate(64, 64); const g = c.createRadialGradient(0, 0, 8, 0, 0, 64); g.addColorStop(0, 'rgba(20,24,60,.88)'); g.addColorStop(.7, 'rgba(20,24,60,.72)'); g.addColorStop(.74, 'rgba(255,214,110,1)'); g.addColorStop(.84, 'rgba(255,214,110,1)'); g.addColorStop(.88, 'rgba(255,190,70,.35)'); g.addColorStop(1, 'rgba(255,170,40,0)'); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); c.strokeStyle = c.fillStyle = '#fff6dc'; c.lineCap = 'round'; c.lineWidth = 8.5; for (const [x, y0, y1] of [[-13, 4, -20], [-4, 0, -29], [5, 0, -28], [14, 4, -20]]) { c.beginPath(); c.moveTo(x, y0); c.lineTo(x * 1.08, y1); c.stroke(); } c.beginPath(); c.moveTo(-14, 16); c.lineTo(-25, 2); c.stroke(); c.beginPath(); c.roundRect(-17.5, -4, 36, 34, 11); c.fill(); });
+const ringFx = new THREE.Mesh(new THREE.RingGeometry(.72, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: 2 })); ringFx.visible = false; scene.add(ringFx);
+const cutMarks = Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cutPic, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.visible = false; s.renderOrder = 5; scene.add(s); return s; }), REACH = () => 6.5 + S.v * .06, CALM = () => 9 + S.v * .12;
 
 function powerMesh(id) {
   const c = POWERS[id].color, b = new Builder(id.length);
@@ -115,9 +120,11 @@ const taught = new Set(store.get('taught') || []);
 function fresh() {
   return { D: 0, v: 12, lane: 0, x: 0, y: 0, vy: 0, slide: 0, slash: 0, slashCd: 0, inv: 0, gear: 2, fingers: 0, chain: 0, best: 0, score: 0, phase: 0, jumpBuf: 0, slideBuf: 0,
     nextRow: 70, row: 0, safe: 0, pend: null, rows: [], power: {}, paritta: false, nextPower: 5, hind: null, hindT: 0, nextHind: 700, mapI: 0, nextMapAt: 0, nextChunk: -CHUNK,
-    gap: 21, bx: 0, by: 0, bt: 0, lotusD: 20, fin: null, still: 0, dead: null, shadesFrom: 260, open: 0, rage: 0, charge: 0, seen: new Set(), barkT: 0, idleT: 9, talkI: 0, laneT: 9, laneFrom: 0, counts: 0, lastMult: 1 };
+    gap: 21, bx: 0, by: 0, bt: 0, lotusD: 20, fin: null, still: 0, dead: null, shadesFrom: 260, open: 0, rage: 0, charge: 0, seen: new Set(), barkT: 0, idleT: 9, talkI: 0, laneT: 9, laneFrom: 0, counts: 0, lastMult: 1, monk: 0, lotus: 0, metta: 0, rise: 0 };
 }
-const mapAt = d => S?.fin && d >= S.fin.mapFrom ? JETAVANA : MAPS[Math.floor(Math.max(0, d) / MAPLEN) % MAPS.length];
+/** After he is ordained the road leads back through the places he emptied. */
+const BACK = [JETAVANA, ...['savatthi', 'kosala', 'taxila', 'jalini'].map(id => MAPS.find(M => M.id === id))];
+const mapAt = d => S?.fin && d >= S.fin.mapFrom ? JETAVANA : S?.monk && d >= S.monk ? BACK[Math.floor((d - S.monk) / MAPLEN) % BACK.length] : MAPS[Math.floor(Math.max(0, d) / MAPLEN) % MAPS.length];
 
 function clearWorld() { for (const c of chunks) free(c.g, 'c' + c.g.userData.key); for (const e of ents) freeEnt(e); for (const p of powers) scene.remove(p.o); chunks = []; ents = []; fingers = []; jewels = []; lotuses = []; powers = []; }
 function take(key, make) { const l = pool[key]; const o = l?.length ? l.pop() : make(); scene.add(o.root || o); return o; }
@@ -130,7 +137,7 @@ const BEASTS = { elephant: 'elephant', bull: 'bull', tiger: 'tiger', horse: 'hor
 const packs = {}; function deal(key, list) { const p = packs[key] ||= { left: [], last: null }; if (!p.left.length) { p.left = list.slice(); for (let i = p.left.length; --i > 0;) { const j = Math.floor(rnd() * (i + 1)); [p.left[i], p.left[j]] = [p.left[j], p.left[i]]; } if (list.length > 1 && p.left.at(-1) === p.last) p.left.unshift(p.left.pop()); } return p.last = p.left.pop(); }
 const choose = (M, kind) => deal(M.id + kind, M[kind]), shapeOf = id => deal(id, Array.from({ length: SHAPES[id] }, (_, i) => i));
 function spawn(id, lane, d, shape) {
-  const mover = !!BEASTS[id], v = mover ? '' : shape ?? shapeOf(id), key = 'e' + id + v, cut = BREAKABLE.has(id), o = take(key, () => mover ? makeBeast(id) : obstacleMesh(id, v)), patch = take(cut ? 'cutpatch' : 'patch', () => new THREE.Mesh(dangerGeo, cut ? cutMat : dangerMat));
+  const mover = !!BEASTS[id], v = mover ? '' : shape ?? shapeOf(id), key = 'e' + id + v, cut = S.monk ? mover || id === 'shade' || id === 'stones' : BREAKABLE.has(id), o = take(key, () => mover ? makeBeast(id) : obstacleMesh(id, v)), patch = take(cut ? 'cutpatch' : 'patch', () => new THREE.Mesh(dangerGeo, cut ? cutMat : dangerMat));
   const e = { key, cut, id, mover, kind: mover ? 'tall' : KIND[id], lane, d, o, patch, depth: mover ? 1.1 : id === 'oxcart' ? .95 : .5 }; const r = o.root || o; r.position.x = lane * LANE; r.rotation.set(0, 0, 0); r.scale.setScalar(1); ents.push(e); return e;
 }
 const JUMP = 9.8, GRAV = 27, AIR = 2 * JUMP / GRAV;
@@ -139,28 +146,29 @@ function lay(lane, d, type) {
   for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) / n; let y = .75, dd = d + (i - 2.5) * 1.75; if (type === 'low') { const t = (k + .5) * AIR; dd = d + (t - AIR / 2) * v; y = .75 + JUMP * t - GRAV * t * t / 2; } else if (type === 'high') y = .55; fingers.push({ x: lane * LANE, y, d: dd, w: i * .4 }); }
 }
 function addRow() {
-  const M = mapAt(S.nextRow), hard = clamp(S.D / 1800, 0, 1), d = S.nextRow, gap = Math.max(15, S.v * lerp(1.0, .78, hard)), lanes = [-1, 0, 1]; S.row++;
+  const M = mapAt(S.nextRow), hard = S.monk ? clamp(.2 + (S.D - S.monk) / 2200, .2, 1) : clamp(S.D / 1800, 0, 1), d = S.nextRow, gap = Math.max(15, S.v * lerp(1.0, .78, hard)), lanes = [-1, 0, 1]; S.row++;
   if (S.fin) { S.nextRow += gap; return; }
   let mover = S.pend; S.pend = null;
-  if (S.row > 7 && !mover && rnd() < .16 + hard * .14) S.pend = { lane: pick(lanes) };
+  if (S.row > 7 && !mover && rnd() < (S.monk ? .3 : .16) + hard * .14) S.pend = { lane: pick(lanes) };
   // the monk's lane is always clear, and never more than one lane from where he was
   let opts = lanes.filter(l => Math.abs(l - S.safe) <= 1 && (!mover || l !== mover.lane) && (!S.pend || l !== S.pend.lane)); if (!opts.length) { S.pend = null; opts = lanes.filter(l => Math.abs(l - S.safe) <= 1 && (!mover || l !== mover.lane)); }
   S.safe = pick(opts.length ? opts : [S.safe]);
   const row = { d, safe: S.safe, full: false }, free = []; let lure = null;
-  if (S.row <= 5 && LESSONS.some(k => !taught.has(k))) { const kinds = LESSONS[S.row - 1]; if (kinds === 'cut') { row.full = true; for (const l of lanes) spawn('jars', l, d); lure = [0, 'low']; } else { S.safe = row.safe = [1, 1, -1, 0][S.row - 1]; const id = kinds === 'shade' ? 'shade' : choose(M, kinds); if (kinds === 'low' || kinds === 'high') { row.full = true; for (const l of lanes) spawn(id, l, d); lure = [0, kinds]; } else { for (const l of lanes) if (l !== row.safe) spawn(id, l, d); lure = [row.safe, 'line']; } } row.teach = kinds; }
+  if (S.monk && !taught.has('metta') && S.lesson-- > 0) { S.pend = null; for (const l of lanes) if (l !== row.safe) spawn('shade', l, d); lure = [row.safe, 'line']; row.teach = 'metta'; }
+  else if (S.row <= 5 && LESSONS.some(k => !taught.has(k))) { const kinds = LESSONS[S.row - 1]; if (kinds === 'cut') { row.full = true; for (const l of lanes) spawn('jars', l, d); lure = [0, 'low']; } else { S.safe = row.safe = [1, 1, -1, 0][S.row - 1]; const id = kinds === 'shade' ? 'shade' : choose(M, kinds); if (kinds === 'low' || kinds === 'high') { row.full = true; for (const l of lanes) spawn(id, l, d); lure = [0, kinds]; } else { for (const l of lanes) if (l !== row.safe) spawn(id, l, d); lure = [row.safe, 'line']; } } row.teach = kinds; }
   else if (!mover && !S.pend && rnd() < .13) { row.full = true; const id = choose(M, 'low'); for (const l of lanes) spawn(id, l, d); lure = [pick(lanes), 'low']; }
   else for (const l of lanes) {
-    if (mover?.lane === l) { const e = spawn(M.mover, l, d); e.run = false; continue; }
+    if (mover?.lane === l) { const e = spawn(S.monk && rnd() < .55 ? 'stones' : M.mover, l, d); e.run = false; continue; }
     if (l === row.safe || S.pend?.lane === l) continue;
     if (rnd() > .62 + hard * .3) { free.push(l); continue; }
-    const q = rnd(), id = q < .36 ? choose(M, 'low') : q < .62 ? choose(M, 'high') : (q < .76 && S.D > S.shadesFrom) ? 'shade' : choose(M, 'tall'); spawn(id, l, d);
+    const q = rnd(), id = q < .36 ? choose(M, 'low') : q < .62 ? choose(M, 'high') : (q < (S.monk ? .84 : .76) && S.D > S.shadesFrom) ? 'shade' : choose(M, 'tall'); spawn(id, l, d);
     if (KIND[id] === 'low' || KIND[id] === 'high') if (!lure || rnd() < .5) lure = [l, KIND[id]];
   }
   if (!lure || rnd() < .12) lure = [free.length && rnd() < .6 ? pick(free) : row.safe, 'line'];
   lay(lure[0], d, lure[1]); if (rnd() < .3 && lure[1] === 'line') lay(lure[0], d + gap * .5, 'line');
   S.rows.push(row);
   if (S.hind?.id === 'desire') for (const l of lanes) if (l !== lure[0] && rnd() < .7) jewels.push({ x: l * LANE, d: d + gap * .5 });
-  if (S.row >= S.nextPower) { S.nextPower = S.row + 7 + Math.floor(rnd() * 4); const ids = Object.keys(POWERS).filter(p => (p !== 'jivaka' || S.gear < 2) && (p !== 'paritta' || !S.paritta)), id = S.gear < 2 && rnd() < .3 ? 'jivaka' : pick(ids); const o = powerMesh(id); scene.add(o); powers.push({ id, o, d: d + gap * .5, x: pick(lanes) * LANE }); }
+  if (S.row >= S.nextPower) { S.nextPower = S.row + 7 + Math.floor(rnd() * 4); const ids = Object.keys(POWERS).filter(p => (!S.monk || (p !== 'tanha' && p !== 'kanthaka')) && (p !== 'jivaka' || S.gear < 2) && (p !== 'paritta' || !S.paritta)), id = S.gear < 2 && rnd() < .3 ? 'jivaka' : pick(ids); const o = powerMesh(id); scene.add(o); powers.push({ id, o, d: d + gap * .5, x: pick(lanes) * LANE }); }
   S.nextRow += gap;
 }
 
@@ -171,13 +179,14 @@ function toast(t, g, bad) { hide($('place')); const e = $('toast'); e.children[0
 function say(t, ms = 3600) { $('say').textContent = t; show($('say'), ms); }
 function place(M) { hide($('toast')); $('place').innerHTML = ''; $('place').append(M.name); const s = document.createElement('small'); s.textContent = M.sub; $('place').append(s); show($('place'), 2800); }
 const touch = matchMedia('(pointer: coarse)').matches;
-const LESSONS = ['tall', 'low', 'high', 'shade', 'cut'], TEACH = { cut: ['Space', 'Gold light and a sword: cut it! Red light: dodge it.', 'Tap'], tall: ['← →', 'Too tall to jump. Follow the lotuses.', 'Swipe'], low: ['↑', 'Jump over it', 'Swipe up'], high: ['↓', 'Slide under it', 'Swipe down'], shade: ['Space', 'Cut through Māra’s shade', 'Tap'] };
+const LESSONS = ['tall', 'low', 'high', 'shade', 'cut'], TEACH = { metta: ['Space', 'Loving-kindness calms ghosts, animals and flying stones', 'Tap'], cut: ['Space', 'Gold light and a sword: cut it! Red light: dodge it.', 'Tap'], tall: ['← →', 'Too tall to jump. Follow the lotuses.', 'Swipe'], low: ['↑', 'Jump over it', 'Swipe up'], high: ['↓', 'Slide under it', 'Swipe down'], shade: ['Space', 'Cut through Māra’s shade', 'Tap'] };
 const G = { shield: '<svg viewBox="0 0 32 32"><title>Shield</title><circle cx="16" cy="16" r="11.5"/><circle cx="16" cy="16" r="3.5"/></svg>', bow: '<svg viewBox="0 0 32 32"><title>Bow and quiver</title><path d="M9 4c17 3 17 21 0 24M9 4v24M4 16h23M22 12l5 4-5 4"/></svg>', cord: '<svg viewBox="0 0 32 32" style="stroke:#ffc65c"><title>Paritta</title><circle cx="16" cy="13" r="8.5"/><path d="M16 21v7M12 28h8"/></svg>' };
-function gearUI() { $('gear').innerHTML = G.shield.replace('<svg', `<svg class="${S.gear > 1 ? '' : 'lost'}"`) + G.bow.replace('<svg', `<svg class="${S.gear > 0 ? '' : 'lost'}"`) + (S.paritta ? G.cord : ''); hero.shield.visible = S.gear > 1; hero.quiver.visible = S.gear > 0; }
+const GM = { bowl: '<svg viewBox="0 0 32 32"><title>Alms bowl</title><path d="M4 13h24c0 8-5 13-12 13S4 21 4 13zM8 13c0-3 16-3 16 0"/></svg>', robe: '<svg viewBox="0 0 32 32"><title>Robe</title><path d="M11 5l5 4 5-4 5 6-4 3v13H10V14l-4-3zM11 5c1 9 6 13 11 15"/></svg>' };
+function gearUI() { const [one, two] = S.monk ? [GM.bowl, GM.robe] : [G.shield, G.bow]; $('gear').innerHTML = one.replace('<svg', `<svg class="${S.gear > 1 ? '' : 'lost'}"`) + two.replace('<svg', `<svg class="${S.gear > 0 ? '' : 'lost'}"`) + (S.paritta ? G.cord : ''); hero.shield.visible = !S.monk && S.gear > 1; hero.quiver.visible = !S.monk && S.gear > 0; }
 const ui = {}; const setText = (id, v) => { if (ui[id] !== v) { ui[id] = v; $(id).textContent = v; } };
 const RAGE = 4, FILL = 70; const mult = () => Math.min(5, 1 + Math.floor(S.chain / 25));
 function hud() {
-  setText('fingers', S.fingers); setText('scoreN', Math.floor(S.score).toLocaleString('en')); setText('mult', mult() > 1 ? `×${mult()}` : ''); const w = (S.fingers / GOAL * 100).toFixed(1) + '%'; if (ui.w !== w) $('threadFill').style.width = ui.w = w;
+  const have = S.monk ? S.lotus : S.fingers; setText('fingers', have); setText('ofWhat', S.monk ? 'of 999 lotuses' : 'of 999 fingers'); setText('scoreN', Math.floor(S.score).toLocaleString('en')); setText('mult', mult() > 1 ? `×${mult()}` : ''); const w = (have / GOAL * 100).toFixed(1) + '%'; if (ui.w !== w) $('threadFill').style.width = ui.w = w;
   const act = Object.keys(S.power).filter(k => S.power[k] > 0), key = act.join(); if (ui.pk !== key) { ui.pk = key; $('powers').innerHTML = act.map(k => `<div class="pw" style="color:#${POWERS[k].color.toString(16).padStart(6, '0')}">${POWERS[k].name}<i id="p_${k}"></i></div>`).join(''); }
   for (const k of act) $('p_' + k).style.width = S.power[k] / POWERS[k].time * 100 + '%';
   const ch = S.rage > 0 ? S.rage / RAGE : S.charge, cv = Math.round(ch * 100); if (ui.ch !== cv) { ui.ch = cv; $('rage').style.setProperty('--k', cv + '%'); $('rage').classList.toggle('ready', S.charge >= 1); } const m = mult(); if (m > S.lastMult) { pop('×' + m, '#ffc65c', true); audio.power(); } S.lastMult = m;
@@ -187,21 +196,22 @@ function bark(line, force) { if (!line || mode === 'menu' || (!force && S.barkT 
 function pop(t, color = '#ffc65c', big) { const p = $('pop'); p.textContent = t; p.style.color = color; p.className = ''; void p.offsetWidth; p.className = big ? 'go big' : 'go'; }
 function talkStep(dt) {
   S.barkT -= dt; S.idleT -= dt; S.laneT += dt; if (S.dead || S.fin) return;
-  while (S.counts < COUNTTALK.length && S.fingers >= COUNTTALK[S.counts][0]) { const [n, w, t] = COUNTTALK[S.counts++]; if (n >= 100) { pop(n + ' fingers', '#ff5a4a', true); audio.gong(); } bark([w, t], true); }
-  const e = S.barkT <= 0 && ents.find(e => !S.seen.has(e.id) && !e.gone && e.d > S.D + 8 && e.d < S.D + 34); if (e) { S.seen.add(e.id); bark(pick(SIGHT[e.id] || IDLE)); } else if (S.idleT <= 0) { const L = PLACETALK[curMap?.id] || IDLE; bark(S.talkI++ % 3 === 2 ? pick(IDLE) : L[(S.talkI * 2 + (S.seed || 0)) % L.length]); }
+  const CT = S.monk ? MONK.counts : COUNTTALK, have = S.monk ? S.lotus : S.fingers; while (S.counts < CT.length && have >= CT[S.counts][0]) { const [n, w, t] = CT[S.counts++]; if (n >= 100) { pop(n + (S.monk ? ' lotuses' : ' fingers'), S.monk ? '#fff0c0' : '#ff5a4a', true); audio.gong(); } bark([w, t], true); }
+  const e = S.barkT <= 0 && ents.find(e => !S.seen.has(e.id) && !e.gone && e.d > S.D + 8 && e.d < S.D + 34); if (e) { S.seen.add(e.id); if (!S.monk) bark(pick(SIGHT[e.id] || IDLE)); else if (MONK.sight[e.id]) bark(pick(MONK.sight[e.id])); } else if (S.idleT <= 0) { const ID = S.monk ? MONK.idle : IDLE, L = (S.monk ? MONK.places : PLACETALK)[curMap?.id] || ID; bark(S.talkI++ % 3 === 2 ? pick(ID) : L[(S.talkI * 2 + (S.seed || 0)) % L.length]); }
 }
 function screen(id) { for (const s of ['menu', 'howto', 'over', 'pause']) $(s).hidden = s !== id; }
 let introI = 0; function introStep() { $('intro').textContent = INTRO[introI]; } introStep(); setInterval(() => { if (mode !== 'menu') return; $('intro').style.opacity = 0; setTimeout(() => { introI = (introI + 1) % INTRO.length; introStep(); $('intro').style.opacity = 1; }, 500); }, 6500);
 function bestLine() { const b = store.get('best'); $('best').textContent = b ? `Best score ${b.score.toLocaleString('en')}. Most fingers ${b.fingers}.${b.freed ? ` Set free ${b.freed === 1 ? 'once' : b.freed + ' times'}.` : ''}` : ''; }
 
-function toMenu() { mode = 'menu'; clearWorld(); S = fresh(); S.v = 9; hero.robe.visible = false; hero.sword.visible = true; hero.beads.parent.visible = true; hero.root.rotation.y = 0; monk.root.rotation.y = 0; mother.visible = false; hero.beads.count = 30; curMap = null; $('hud').hidden = true; $('veil').style.opacity = 0; document.body.classList.remove('running', 'opening'); hide($('cap')); $('rage').hidden = true; screen('menu'); bestLine(); gearUI(); fillChunks(); setLook(mapAt(0), 1); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); audio.run(false); }
+function toMenu() { mode = 'menu'; clearWorld(); S = fresh(); S.v = 9; dressed(false); hero.root.rotation.y = 0; monk.root.rotation.y = 0; mother.visible = false; hero.beads.count = 30; curMap = null; $('hud').hidden = true; $('veil').style.opacity = 0; document.body.classList.remove('running', 'opening'); hide($('cap')); $('rage').hidden = true; screen('menu'); bestLine(); gearUI(); fillChunks(); setLook(mapAt(0), 1); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); audio.run(false); }
+function dressed(monk) { dress(hero, monk); document.body.classList.toggle('monk', monk); }
 let up = false, wanted = false;
-function start() { audio.init(); if (!up) { wanted = true; $('run').textContent = 'Loading…'; return; } clearWorld(); S = fresh(); mode = 'run'; hero.robe.visible = false; hero.sword.visible = true; hero.beads.parent.visible = true; hero.root.rotation.set(0, 0, 0); monk.root.rotation.y = 0; mother.visible = false; curMap = null; $('veil').style.opacity = 0; $('hud').hidden = false; document.body.classList.add('running'); screen(null); document.activeElement?.blur(); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); gearUI(); fillChunks(); setLook(mapAt(0), 1); audio.run(true); for (const c of crows) c.t = 9; S.seed = Math.floor(rnd() * 5); $('rage').hidden = false; ui.ch = -1; if (!calm && !window.__manual) { S.open = OPEN; document.body.classList.add('opening'); } hide($('cap')); S.barkT = 0; bark(pick(OPENING), true); }
+function start() { audio.init(); if (!up) { wanted = true; $('run').textContent = 'Loading…'; return; } clearWorld(); S = fresh(); mode = 'run'; dressed(false); hero.root.rotation.set(0, 0, 0); monk.root.rotation.y = 0; mother.visible = false; curMap = null; $('veil').style.opacity = 0; $('hud').hidden = false; document.body.classList.add('running'); screen(null); document.activeElement?.blur(); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); gearUI(); fillChunks(); setLook(mapAt(0), 1); audio.run(true); for (const c of crows) c.t = 9; S.seed = Math.floor(rnd() * 5); $('rage').hidden = false; ui.ch = -1; if (!calm && !window.__manual) { S.open = OPEN; document.body.classList.add('opening'); } hide($('cap')); S.barkT = 0; bark(pick(OPENING), true); }
 const OPEN = 3.4;
 function pause(v) { if (v && (mode === 'run' || mode === 'fin')) { S.was = mode; mode = 'pause'; screen('pause'); if (PHONE && pace.fps) { $('fps').hidden = false; $('fps').textContent = `Speed ${pace.fps} frames a second, sharpness ${Math.round(sharp / 1.75 * 100)}%`; } audio.suspend(true); $('resume').focus(); } else if (!v && mode === 'pause') { mode = S.was; screen(null); document.activeElement?.blur(); audio.suspend(false); } }
 function results(title, text, freed) {
-  audio.run(false); $('rage').hidden = true; hide($('cap')); $('hud').hidden = true; document.body.classList.remove('running'); $('overTitle').textContent = title; $('overText').textContent = text; $('oF').textContent = S.fingers; $('oD').textContent = Math.floor(S.D).toLocaleString('en') + ' m'; $('oC').textContent = S.best; $('oS').textContent = Math.floor(S.score).toLocaleString('en');
-  const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }, nb = S.score > b.score; $('newBest').textContent = nb ? 'New best score' : ''; store.set('best', { score: Math.max(b.score, Math.floor(S.score)), fingers: Math.max(b.fingers, S.fingers), freed: b.freed + (freed ? 1 : 0) }); hide($('toast')); hide($('teach')); hide($('place')); screen('over'); mode = 'over'; $('again').focus();
+  audio.run(false); $('rage').hidden = true; hide($('cap')); $('hud').hidden = true; document.body.classList.remove('running'); $('overTitle').textContent = title; $('overText').textContent = text; $('oF').textContent = S.fingers; $('oLr').hidden = !S.monk; $('oL').textContent = S.lotus; $('oD').textContent = Math.floor(S.D).toLocaleString('en') + ' m'; $('oC').textContent = S.best; $('oS').textContent = Math.floor(S.score).toLocaleString('en');
+  const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }, nb = S.score > b.score; $('newBest').textContent = nb ? 'New best score' : ''; store.set('best', { score: Math.max(b.score, Math.floor(S.score)), fingers: Math.max(b.fingers, S.fingers), freed: b.freed + (freed ? 1 : 0) }); hide($('toast')); hide($('teach')); hide($('place')); hide($('say')); $('pop').className = ''; screen('over'); mode = 'over'; $('again').focus();
 }
 
 // ---------- look of the current map ----------
@@ -223,8 +233,9 @@ function act(a) {
   if (mode === 'fin' && S.fin.stage >= 3 && S.fin.stage < 5) { if (S.still > .4) say('You are still running.', 1600); S.still = 0; S.fin.moved = true; }
   if (mode !== 'run' && mode !== 'fin') return; if (mode === 'fin' && S.fin.stage >= 5) return;
   if (a === 'l' || a === 'r') { const n = clamp(S.lane + (a === 'l' ? -1 : 1), -1, 1); if (n !== S.lane) { S.laneFrom = S.lane; S.laneT = 0; S.lane = n; learned('tall'); } }
-  if (a === 'e' && mode === 'run' && S.charge >= 1 && S.rage <= 0) { S.rage = RAGE; S.charge = 0; audio.gong(); audio.mara(); shake = calm ? 0 : .35; toast('Lohitapāṇi', 'Bloody-handed. That is what the sutta calls him.'); bark(pick(RAGETALK), true); }
+  if (a === 'e' && mode === 'run' && S.charge >= 1 && S.rage <= 0) { S.rage = RAGE; S.charge = 0; audio.gong(); if (!S.monk) audio.mara(); if (S.monk) { toast('Saccakiriyā', 'An act of truth. The whole road softens.'); bark(pick(MONK.truth), true); } else { shake = calm ? 0 : .35; toast('Lohitapāṇi', 'Bloody-handed. That is what the sutta calls him.'); bark(pick(RAGETALK), true); } }
   if (a === 'u') S.jumpBuf = .16; if (a === 'd') S.slideBuf = .16;
+  if (a === 's' && S.monk) { if (S.slashCd <= 0) { S.metta = 1; S.slashCd = .55; S.slashHit = .3; audio.metta(); } return; }
   if (a === 's' && S.slashCd <= 0) { S.slash = 1; S.slashCd = .36; audio.slash(); S.slashHit = .16; }
 }
 function learned(k) { if (S.teach === k) { hide($('teach')); S.teach = null; taught.add(k); store.set('taught', [...taught]); } }
@@ -246,23 +257,53 @@ $('run').onclick = $('again').onclick = start; $('toMenu').onclick = $('quit').o
 function hurt(e) {
   if (S.inv > 0 || S.dead || S.fin) return;
   if (S.paritta) { S.paritta = false; S.inv = 1.3; gearUI(); audio.power(); burst(S.x, 1.2, 0, 26, 0xffe6a0, 5); smash(e); toast('Paritta', 'The chant held.'); return; }
-  shake = calm ? 0 : .6; audio.hit(); S.chain = 0; S.gear--; $('veil').className = ''; void $('veil').offsetWidth; $('veil').className = 'hit';
+  shake = calm ? 0 : .6; audio.hit(); S.chain = 0; S.gear--; if (S.monk) return bear(e); $('veil').className = ''; void $('veil').offsetWidth; $('veil').className = 'hit';
   if (S.gear < 0) { S.dead = { id: e.id, t: 0 }; S.slide = 0; audio.gong(); shatter(S.x, 1, -.6, SHARDS[e.id] || [0xc98a4a], 34, 7); fling(hero.sword); burst(S.x, 1.4, 0, 40, 0xb00010, 5, 1.2); return; }
   fling(S.gear === 1 ? hero.shield : hero.quiver); gearUI(); S.inv = 1.7; S.v *= .72; const lost = Math.min(10, S.fingers); S.fingers -= lost; burst(S.x, 1.5, -.2, 26, 0xb00010, 4.5, 1); if (lost) flock(Math.min(6, 2 + Math.ceil(lost / 2))); S.barkT = 0; bark(S.gear === 1 ? HURTTALK[0] : rnd() < .5 ? HURTTALK[1] : pick(HURTTALK.slice(2)), true);
   toast(HIT_LINES[1 - S.gear], lost ? `Crows carry off ${lost} finger${lost > 1 ? 's' : ''}.` : 'One more hit like that and he is in trouble.', true); if (!e.mover) smash(e);
 }
-function smash(e) { if (e.gone) return; e.gone = true; const c = SHARDS[e.id] || [0xb00010, 0x5b3420, 0xffb81f]; shatter(e.lane * LANE, 1, e.z, c, 30, 6.5); burst(e.lane * LANE, 1, e.z, 14, c[0], 5, 1.2); if (!calm) shake = Math.max(shake, .22); if (rnd() < .3) bark(pick(SMASHTALK)); }
+/** The monk is hurt, and bears it. */
+function bear(e) {
+  $('veil').className = ''; void $('veil').offsetWidth; $('veil').className = 'hit'; gearUI(); petals(S.x, 1.2, 0, 16);
+  if (S.gear < 0) { S.dead = { id: e.id, t: 0 }; S.slide = 0; audio.gong(); return; }
+  S.inv = 1.7; S.v *= .72; const lost = Math.min(10, S.lotus); S.lotus -= lost; S.barkT = 0; bark(pick(MONK.hurt), true); toast(...MONK.hits[1 - S.gear], true); if (!e.mover) smash(e);
+}
+const petals = (x, y, z, n) => { for (const c of [0xffffff, 0xffc6d6, 0xffd98a]) burst(x, y, z, Math.ceil(n / 3), c, 3, .95, 1.4); };
+/** Loving-kindness reaches something: a ghost or a stone turns to flowers, an animal goes quietly on its way. */
+function soothe(e) {
+  const x = e.lane * LANE, p = 50 * mult(); S.score += p; pop('+' + p, '#ffe9b0'); audio.calm(); petals(x, 1.4, e.z, 27); learned('metta'); if (rnd() < .35) bark(pick(MONK.metta));
+  if (e.mover) { e.calm = e.lane || pick([-1, 1]); e.patch.visible = false; } else e.gone = true;
+}
+function smash(e) { if (e.gone) return; if (S.monk) { e.gone = true; petals(e.lane * LANE, 1.2, e.z, 30); if (!e.cut) shatter(e.lane * LANE, 1, e.z, SHARDS[e.id] || [0xc98a4a], 8, 4); return; } e.gone = true; const c = SHARDS[e.id] || [0xb00010, 0x5b3420, 0xffb81f]; shatter(e.lane * LANE, 1, e.z, c, 30, 6.5); burst(e.lane * LANE, 1, e.z, 14, c[0], 5, 1.2); if (!calm) shake = Math.max(shake, .22); if (rnd() < .3) bark(pick(SMASHTALK)); }
 function gainPower(id) {
-  const p = POWERS[id]; toast(p.name, p.gloss); S.barkT = 0; bark(POWERTALK[id]); audio.power(); burst(S.x, 1.2, 0, 22, p.color, 4); S.score += 100;
+  const p = POWERS[id]; toast(p.name, S.monk ? p.gloss.replace('Fingers', 'Lotuses').replace('your gear', 'your bowl and robe') : p.gloss); S.barkT = 0; bark(S.monk && MONK.powers[id] || POWERTALK[id]); audio.power(); burst(S.x, 1.2, 0, 22, p.color, 4); S.score += 100;
   if (id === 'paritta') { S.paritta = true; gearUI(); } else if (id === 'jivaka') { S.gear = 2; gearUI(); } else S.power[id] = p.time;
   if (id === 'iddhi') { const n = 42, len = S.v * (p.time - 1.2); let l = S.lane; for (let i = 0; i < n; i++) { if (i % 7 === 6) l = clamp(l + pick([-1, 1]), -1, 1); fingers.push({ x: l * LANE, y: 5.3, d: S.D + S.v * .75 + len * i / n, w: i * .3 }); } }
 }
-function collect(f) { f.gone = true; const n = S.power.vessantara > 0 ? 2 : 1; S.fingers = Math.min(GOAL, S.fingers + n); S.chain++; S.best = Math.max(S.best, S.chain); S.score += 10 * n * mult(); audio.finger(S.chain); if (S.rage <= 0) S.charge = Math.min(1, S.charge + n / FILL); burst(f.x, f.y, -.1, 9, pick([0xb00010, 0xd8101c, 0x7a0008]), 3, .62, 12); $('fingers').style.setProperty('--b', 1); clearTimeout(ui.ft); ui.ft = setTimeout(() => $('fingers').style.setProperty('--b', 0), 90); if (S.fingers >= GOAL && !S.fin) finale(); }
+function collect(f) { f.gone = true; const n = S.power.vessantara > 0 ? 2 : 1; if (S.monk) S.lotus = Math.min(GOAL, S.lotus + n); else S.fingers = Math.min(GOAL, S.fingers + n); S.chain++; S.best = Math.max(S.best, S.chain); S.score += 10 * n * mult(); audio.finger(S.chain); if (S.rage <= 0) S.charge = Math.min(1, S.charge + n / FILL); if (S.monk) burst(f.x, f.y, -.1, 6, pick([0xffffff, 0xffe08a, 0xffd0e0]), 2.4, .8, 2); else burst(f.x, f.y, -.1, 9, pick([0xb00010, 0xd8101c, 0x7a0008]), 3, .62, 12); $('fingers').style.setProperty('--b', 1); clearTimeout(ui.ft); ui.ft = setTimeout(() => $('fingers').style.setProperty('--b', 0), 90); if (!S.fin && (S.monk ? S.lotus : S.fingers) >= GOAL) S.monk ? awake() : finale(); }
 function finale() {
   S.rage = 0; S.paritta = false; gearUI(); $('pop').className = ''; hide($('cap')); $('rage').hidden = true; mode = 'fin'; S.fin = { stage: 0, t: 0, mapFrom: Math.ceil((S.D + 70) / CHUNK) * CHUNK, d0: S.D }; S.hind = null; S.pend = null; S.power = {};
   for (const e of ents) if (e.d > S.D + 16) e.gone = true; for (const f of fingers) if (f.d > S.D + 40) f.gone = true; for (const c of [...chunks]) if (c.d - CHUNK / 2 >= S.fin.mapFrom) { free(c.g, 'c' + c.g.userData.key); chunks.splice(chunks.indexOf(c), 1); } S.nextChunk = Math.min(S.nextChunk, S.fin.mapFrom); fillChunks(); S.rows = []; audio.gong(); say('Nine hundred and ninety-nine. One finger left.', 3800);
 }
+/** Kneeling is over: the monk gets up and follows, and the run goes on with the same score. */
+function ordain() {
+  S.monk = S.fin.mapFrom; S.fin = null; mode = 'run'; S.gear = 2; S.lotus = 0; S.counts = 0; S.charge = 0; S.rage = 0; S.chain = 0; S.lastMult = 1; S.power = {}; S.seen = new Set(); S.hind = null; S.nextHind = S.D + 700; S.shadesFrom = 0; S.rise = 2.4; S.lesson = 2; S.rows = []; S.safe = 0; S.nextRow = S.D + 62; S.row = 20; S.nextPower = 26; S.score += 9990; S.talkI = 0; S.idleT = 6; S.inv = 0; S.lotusD = S.D + S.gap + 2; ui.ch = -1;
+  for (const e of ents) e.gone = true; fingers = []; jewels = []; hero.root.rotation.y = 0; hide($('say')); gearUI(); $('rage').hidden = false; audio.run(true); audio.power(); pop('+9,990', '#fff0c0', true); toast('A new road', 'He took 999 fingers. Now give back 999 kindnesses, one white lotus at a time.'); setTimeout(() => S.monk && mode === 'run' && bark(pick(MONK.opening), true), 2800);
+  const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }; store.set('best', { ...b, score: Math.max(b.score, Math.floor(S.score)), fingers: GOAL, freed: b.freed + 1 });
+}
+/** The last lotus: everything in the way turns to flowers and he sits down at the Buddha's feet. */
+function awake() {
+  S.rage = 0; S.metta = 0; S.paritta = false; S.power = {}; S.hind = null; S.pend = null; S.rows = []; gearUI(); $('pop').className = ''; hide($('cap')); hide($('teach')); hide($('toast')); $('rage').hidden = true; mode = 'fin'; S.lane = 0; S.slide = 0;
+  S.fin = { stage: 5, t: 0, last: true, mapFrom: Math.ceil((S.D + 70) / CHUNK) * CHUNK, d0: S.D }; for (const e of ents) { e.gone = true; if (e.d < S.D + 40) petals(e.lane * LANE, 1.2, S.D - e.d, 18); } fingers = []; jewels = []; for (const p of powers) scene.remove(p.o); powers = [];
+  for (const c of [...chunks]) if (c.d - CHUNK / 2 >= S.fin.mapFrom) { free(c.g, 'c' + c.g.userData.key); chunks.splice(chunks.indexOf(c), 1); } S.nextChunk = Math.min(S.nextChunk, S.fin.mapFrom); fillChunks(); audio.run(false); audio.gong();
+}
+function lastStep(dt) {
+  const F = S.fin, line = (k, t, s, ms) => { if (F.t > t && !F[k]) { F[k] = 1; say(s, ms); } };
+  line('a', .8, 'Nine hundred and ninety-nine. He has given back every one.', 3400); line('b', 4.6, 'Alone, quiet and awake, he saw that there was nothing left to run after.', 4200);
+  if (F.t > 9.4) { results(...ENDING.arahant, true); mode = 'freed'; } if (rnd() < dt * 26) burst((rnd() - .5) * 8, 5 + rnd() * 2, -rnd() * 8, 1, pick([0xffffff, 0xffe2ea, 0xffd98a]), .7, 1.5, 1.1);
+}
 function finaleStep(dt) {
+  if (S.fin.last) { S.fin.t += dt; return lastStep(dt); }
   const F = S.fin; F.t += dt; const at = (st, t) => { if (F.stage === st && F.t > t) { F.stage++; F.t = 0; return true; } };
   if (at(0, 5)) { say('The first person on the road is his own mother, Mantāṇī.', 4200); mother.visible = true; F.md = S.D + 95; }
   if (at(1, 5.2)) say('A monk steps between them.', 3400);
@@ -273,8 +314,9 @@ function finaleStep(dt) {
     if (S.still >= 5) { F.stage = 5; F.t = 0; S.lane = 0; hide($('still')); hide($('say')); audio.run(false); audio.gong(); }
   }
   if (F.stage === 5) { // he stops; the monk turns around
-    if (F.t > 1.6 && !F.threw) { F.threw = true; hero.sword.visible = false; hero.beads.parent.visible = false; S.gear = 0; gearUI(); hero.quiver.visible = false; burst(S.x + .6, 1.2, -.4, 30, 0xffe0a0, 5); audio.slash(); }
-    if (F.t > 2.6) say('He was named the Harmless One.', 3500); if (F.t > 5) hero.robe.visible = true; if (F.t > 9) { S.score += 9990; results(...ENDING.freed, true); mode = 'freed'; }
+    if (F.t > 1.6 && !F.threw) { F.threw = true; fling(hero.sword); hero.sword.visible = false; hero.beads.parent.visible = false; hero.shield.visible = false; S.gear = 0; gearUI(); hero.quiver.visible = false; burst(S.x + .6, 1.2, -.4, 30, 0xffe0a0, 5); audio.slash(); }
+    if (F.t > 2.6 && !F.named) { F.named = 1; say('He was named the Harmless One. Today the name is true.', 3000); } if (F.t > 5.4 && !F.robed) { F.robed = 1; dressed(true); petals(S.x, 1, 0, 45); audio.power(); }
+    if (F.t > 6 && !F.come) { F.come = 1; say('“Come, monk.”', 2600); } if (F.t > 9) return ordain();
     if (rnd() < dt * 22) burst((rnd() - .5) * 8, 5 + rnd() * 2, -rnd() * 8, 1, pick([0xffc6d6, 0xffe2ea, 0xf79ab8]), .7, 1.5, 1.1);
   }
 }
@@ -282,12 +324,12 @@ function finaleStep(dt) {
 // ---------- step ----------
 function step(dt) {
   const fin = S.fin, stopping = fin && fin.stage >= 4, slow = S.power.samadhi > 0 ? .55 : 1, menu = mode === 'menu';
-  let target = menu ? 9 : Math.min(29, 14.5 + S.D / 210); if (S.hind?.id === 'illwill') target *= 1.18; if (S.power.kanthaka > 0) target = Math.max(target * 1.35, 24); if (fin && !stopping) target = 27; if (stopping) target = fin.stage === 5 ? 0 : 27 * (1 - S.still / 5);
+  let target = menu ? 9 : S.monk ? Math.min(27, 14.5 + (S.D - S.monk) / 190) : Math.min(29, 14.5 + S.D / 210); S.rise = Math.max(0, S.rise - dt); if (S.hind?.id === 'illwill') target *= 1.18; if (S.power.kanthaka > 0) target = Math.max(target * 1.35, 24); if (fin && !stopping) target = 27; if (stopping) target = fin.stage === 5 ? 0 : 27 * (1 - S.still / 5);
   if (S.dead) { target = 0; S.dead.t += dt; }
   S.v = damp(S.v, target, S.dead ? 7 : stopping ? 2.2 : 1.6, dt); if (stopping && fin.stage === 5 && S.v < .15) S.v = 0;
   const v = S.v * slow, dz = v * dt; S.D += dz; if (!menu && !S.dead) S.score += dz * (stopping ? 0 : 1);
   S.phase += dt * (menu ? 9 : clamp(6 + S.v * .42, 6, 18)) * slow; audio.tempo(clamp((S.v - 14) / 15, 0, 1));
-  S.rage = Math.max(0, S.rage - dt); if (S.rage > 0 && S.slash < .25) { S.slash = 1; audio.slash(); } if (S.open > 0 && (S.open -= dt) <= 0) document.body.classList.remove('opening');
+  S.rage = Math.max(0, S.rage - dt); S.metta = Math.max(0, S.metta - dt * 1.5); if (S.monk) { if (S.rage > 0 && S.metta < .45) { S.metta = 1; audio.metta(); } } else if (S.rage > 0 && S.slash < .25) { S.slash = 1; audio.slash(); } if (S.open > 0 && (S.open -= dt) <= 0) document.body.classList.remove('opening');
   for (const k in S.power) if (S.power[k] > 0) { S.power[k] -= dt; if (S.power[k] <= 0) { S.power[k] = 0; if (k === 'iddhi' || k === 'kanthaka') S.inv = Math.max(S.inv, 1.4); } }
   S.inv = Math.max(0, S.inv - dt); S.slashCd -= dt; S.slash = Math.max(0, S.slash - dt * 4.2); S.slashHit = (S.slashHit || 0) - dt;
   // hero
@@ -306,17 +348,19 @@ function step(dt) {
     talkStep(dt);
   } else if (fin && !S.dead) finaleStep(dt);
   if (S.teachRow && S.teachRow.d < S.D - 1) { hide($('teach')); S.teach = null; S.teachRow = null; }
-  const tr = mode === 'run' && S.row < 16 && S.rows.find(r => r.teach && r.d > S.D && r.d < S.D + 26); if (tr && S.teachRow !== tr) { S.teachRow = tr; S.teach = tr.teach; const T = TEACH[tr.teach]; $('teach').children[0].textContent = touch ? T[2] : T[0]; $('teach').children[1].textContent = T[1]; $('teach').classList.toggle('gold', tr.teach === 'cut' || tr.teach === 'shade'); show($('teach')); }
+  const tr = mode === 'run' && (S.row < 16 || S.monk) && S.rows.find(r => r.teach && r.d > S.D && r.d < S.D + 26); if (tr && S.teachRow !== tr) { S.teachRow = tr; S.teach = tr.teach; const T = TEACH[tr.teach]; $('teach').children[0].textContent = touch ? T[2] : T[0]; $('teach').children[1].textContent = T[1]; $('teach').classList.toggle('gold', tr.teach === 'cut' || tr.teach === 'shade'); show($('teach')); }
   // obstacles
   let marks = 0; for (let i = ents.length; i--;) {
-    const e = ents[i], r = e.o.root || e.o; if (e.mover) { if (e.d - S.D < 52 && !S.dead) { if (!e.run) { e.run = true; } e.d -= 8 * dt * slow; e.t = (e.t || 0) + dt * 11 * slow; } poseBeast(e.o, e.t || 0); }
-    e.z = S.D - e.d; r.position.z = e.z; r.position.y = e.id === 'shade' ? .12 + Math.sin(time * 3 + e.d) * .1 : 0; e.patch.position.set(e.lane * LANE, .03, e.z);
-    if (e.cut && !e.gone && !menu && !S.dead && !fin && e.z < -1 && e.z > -34 && marks < cutMarks.length) { const m = cutMarks[marks++], hot = e.z > -REACH() - 2 && S.lane === e.lane, k = clamp((34 + e.z) / 6, 0, 1); m.visible = true; m.position.set(e.lane * LANE, (e.kind === 'low' ? 1.75 : e.kind === 'high' ? 1.95 : 2.75) + Math.sin(time * 5 + e.d) * .05, e.z + .6); m.material.opacity = k; m.scale.setScalar((hot ? .86 + Math.sin(time * 22) * .1 : .66) * (.7 + k * .3)); }
+    const e = ents[i], r = e.o.root || e.o; if (e.mover) { if (e.d - S.D < 52 && !S.dead) { if (!e.run) { e.run = true; } if (e.calm) { e.out = (e.out || 0) + dt; } else e.d -= 8 * dt * slow; e.t = (e.t || 0) + dt * (e.calm ? 7 : 11) * slow; } poseBeast(e.o, e.t || 0); }
+    if (e.id === 'stones' && e.d - S.D < 52 && !S.dead) e.d -= 8 * dt * slow; if (e.calm) { r.rotation.y = damp(r.rotation.y, e.calm * 1.5, 7, dt); r.position.x += e.calm * dt * Math.min(9, e.out * 22); }
+    e.z = S.D - e.d; r.position.z = e.z; if (e.id === 'stones') r.rotation.y = Math.sin(time * 9 + e.lane) * .35; r.position.y = e.id === 'shade' ? .12 + Math.sin(time * 3 + e.d) * .1 : 0; e.patch.position.set(e.lane * LANE, .03, e.z);
+    if (e.cut && !e.gone && !menu && !S.dead && !fin && e.z < -1 && e.z > -34 && marks < cutMarks.length) { if (e.calm) continue; const m = cutMarks[marks++], pic = S.monk ? calmPic : cutPic, hot = S.monk ? e.z > -CALM() - 2 : e.z > -REACH() - 2 && S.lane === e.lane; if (m.material.map !== pic) m.material.map = pic; const k = clamp((34 + e.z) / 6, 0, 1); m.visible = true; m.position.set(e.lane * LANE, (e.kind === 'low' ? 1.75 : e.id === 'elephant' ? 3.5 : e.id === 'stones' ? 2.6 : e.kind === 'high' ? 1.95 : e.id === 'shade' ? 2.95 : 2.75) + Math.sin(time * 5 + e.d) * .05, e.z + .6); m.material.opacity = k; m.scale.setScalar((hot ? .86 + Math.sin(time * 22) * .1 : .66) * (.7 + k * .3)); }
     if (e.gone || e.z > 4.4) { freeEnt(e); ents.splice(i, 1); continue; }
-    if (menu || S.dead || (fin && fin.stage >= 4)) continue; if (S.rage > 0 && e.z < 1 && e.z > -7 - S.v * .1) { smash(e); audio.smash(); S.score += 50 * mult(); continue; }
-    if (!e.past && e.z > e.depth + .4) { e.past = true; if (!e.hit && !fly && !ride && S.inv <= 0 && ((S.laneT < .42 && S.laneFrom === e.lane) || (e.mover && Math.abs(S.lane - e.lane) === 1 && rnd() < .5))) { const p = 25 * mult(); S.score += p; pop('Close! +' + p, '#6ff2e4'); audio.near?.(); if (rnd() < .45) bark(pick(NEARTALK)); } }
+    if (menu || S.dead || (fin && fin.stage >= 4)) continue; if (S.rage > 0 && e.z < 1 && e.z > -7 - S.v * .1) { if (e.calm) continue; if (S.monk && e.mover) { soothe(e); continue; } smash(e); S.monk ? audio.calm() : audio.smash(); S.score += 50 * mult(); continue; }
+    if (e.calm) continue; if (S.monk && S.slashHit > 0 && e.cut && e.z < 1 && e.z > -CALM()) { soothe(e); continue; }
+    if (!e.past && e.z > e.depth + .4) { e.past = true; if (!e.hit && !fly && !ride && S.inv <= 0 && ((S.laneT < .42 && S.laneFrom === e.lane) || (e.mover && Math.abs(S.lane - e.lane) === 1 && rnd() < .5))) { const p = 25 * mult(); S.score += p; pop('Close! +' + p, '#6ff2e4'); audio.near?.(); if (rnd() < .45) bark(pick(S.monk ? MONK.near : NEARTALK)); } }
     const near = Math.abs(S.x - e.lane * LANE) < 1.2;
-    if (S.slashHit > 0 && e.z < .6 && e.z > -REACH() && Math.abs(S.lane - e.lane) < .5) { if (e.cut) { smash(e); audio.smash(); S.score += 50 * mult(); pop('+' + 50 * mult(), '#ffc93c'); learned(e.id === 'shade' ? 'shade' : 'cut'); continue; }
+    if (!S.monk && S.slashHit > 0 && e.z < .6 && e.z > -REACH() && Math.abs(S.lane - e.lane) < .5) { if (e.cut) { smash(e); audio.smash(); S.score += 50 * mult(); pop('+' + 50 * mult(), '#ffc93c'); learned(e.id === 'shade' ? 'shade' : 'cut'); continue; }
       if (!e.mover && !e.clang && e.z > -4.2) { e.clang = true; audio.clang(); burst(S.x + .3, 1.3, Math.max(e.z + .6, -2.4), 16, 0xfff0b0, 6, .8); if (!calm) shake = Math.max(shake, .14); pop('Too hard to cut', '#ff8a70'); } }
     if (near && Math.abs(e.z) < e.depth + .32) {
       if (ride) { smash(e); audio.smash(); S.score += 50; continue; } if (fly) continue;
@@ -325,16 +369,16 @@ function step(dt) {
   }
   for (let k = marks; k < cutMarks.length; k++) cutMarks[k].visible = false; S.rows = S.rows.filter(r => r.d > S.D - 4);
   // things to pick up
-  const mag = S.power.tanha > 0; let n = 0, nf = 0;
+  const mag = S.power.tanha > 0; let n = 0, nf = 0, nb = 0;
   for (let i = fingers.length; i--;) {
     const f = fingers[i]; let z = S.D - f.d; if (mag && !S.dead && z > -17 && z < 3) { f.x = damp(f.x, S.x, 9, dt); f.y = damp(f.y, S.y + 1, 9, dt); f.d = damp(f.d, S.D, 5, dt); z = S.D - f.d; }
     if (!menu && !S.dead && !f.gone && Math.abs(z) < .75 + v * dt && Math.abs(f.x - S.x) < .95 && f.y > S.y - .5 && f.y < S.y + (S.slide > 0 ? 1.3 : 2.35)) collect(f);
-    if (f.gone || z > 4) { fingers.splice(i, 1); continue; } if (n < FN && nf < FN && z > -130) { dummy.position.set(f.x, f.y + Math.sin(time * 4 + f.w) * .06, z); dummy.rotation.set(.75, Math.sin(time * 2.2 + f.w) * .4, .22 + Math.sin(time * 3.1 + f.w) * .14); dummy.scale.setScalar(1.32); dummy.updateMatrix(); z > -15 ? fingerMesh.setMatrixAt(n++, dummy.matrix) : fingerFar.setMatrixAt(nf++, dummy.matrix); }
-  } fingerMesh.count = n; fingerFar.count = nf; fingerMesh.instanceMatrix.needsUpdate = fingerFar.instanceMatrix.needsUpdate = true; n = 0;
+    if (f.gone || z > 4) { fingers.splice(i, 1); continue; } if (n < FN && nf < FN && z > -130) { dummy.position.set(f.x, f.y + Math.sin(time * 4 + f.w) * .06, z); dummy.rotation.set(.75, Math.sin(time * 2.2 + f.w) * .4, .22 + Math.sin(time * 3.1 + f.w) * .14); dummy.scale.setScalar(1.32); dummy.updateMatrix(); if (S.monk) { dummy.rotation.set(.62, time * 1.6 + f.w, 0, 'XYZ'); dummy.scale.setScalar(1.25); dummy.updateMatrix(); bloomMesh.setMatrixAt(nb++, dummy.matrix); if (nb >= FN) break; } else z > -15 ? fingerMesh.setMatrixAt(n++, dummy.matrix) : fingerFar.setMatrixAt(nf++, dummy.matrix); }
+  } bloomMesh.count = nb; if (nb) bloomMesh.instanceMatrix.needsUpdate = true; fingerMesh.count = n; fingerFar.count = nf; fingerMesh.instanceMatrix.needsUpdate = fingerFar.instanceMatrix.needsUpdate = true; n = 0;
   for (let i = jewels.length; i--;) { const j = jewels[i], z = S.D - j.d; if (!S.dead && Math.abs(z) < .8 && Math.abs(j.x - S.x) < .9 && S.y < 1.2) { j.gone = true; if (!ride && !fly) { S.chain = 0; S.score = Math.max(0, S.score - 200); audio.mara(); burst(S.x, 1, 0, 14, 0xff3a6a, 4); toast('Craving bites', 'Your chain is broken.', true); } } if (j.gone || z > 7) { jewels.splice(i, 1); continue; } if (n < 60) { dummy.position.set(j.x, .95 + Math.sin(time * 3 + j.d) * .1, z); dummy.rotation.set(0, time * 2, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); jewelMesh.setMatrixAt(n++, dummy.matrix); } } jewelMesh.count = n; jewelMesh.instanceMatrix.needsUpdate = true;
   for (let i = powers.length; i--;) { const p = powers[i], z = S.D - p.d; p.o.position.set(p.x, 1.15 + Math.sin(time * 3) * .12, z); p.o.children[0].rotation.y = time * 2.2; if (!S.dead && Math.abs(z) < .9 && Math.abs(p.x - S.x) < 1.1 && S.y < 2) { p.gone = true; gainPower(p.id); } if (p.gone || z > 3.4) { scene.remove(p.o); p.o.children[1].material.dispose(); p.o.children[0].geometry.dispose(); powers.splice(i, 1); } }
   // the monk. He walks; the distance never closes.
-  let gapT = menu ? 15 : clamp(22 - S.fingers / GOAL * 5 - (ride ? 3 : 0), 14, 22); if (fin) gapT = fin.stage >= 5 ? 4.6 : fin.stage >= 4 ? lerp(14, 6, S.still / 5) : 14; if (S.dead) gapT = 24;
+  let gapT = menu ? 15 : clamp(22 - S.fingers / GOAL * 5 - (ride ? 3 : 0), 14, 22); if (S.monk) gapT = 15.5 - S.lotus / GOAL * 3; if (fin) gapT = fin.stage >= 5 ? 4.6 : fin.stage >= 4 ? lerp(14, 6, S.still / 5) : 14; if (S.dead) gapT = 24;
   S.gap = damp(S.gap, gapT, fin ? 1.1 : .8, dt); const bd = S.D + S.gap, nr = S.rows.find(r => r.d > bd - 1.6); if (nr) { S.bt = nr.safe * LANE; } else if (fin || menu) S.bt = 0;
   S.bx = damp(S.bx, S.bt, 3.4, dt); const over = S.rows.some(r => r.full && Math.abs(r.d - bd) < 5.5); S.by = damp(S.by, over ? 1.55 : 0, 5, dt); const walking = !(fin && fin.stage >= 5);
   monk.root.position.set(S.bx, S.by, -S.gap); aura.position.set(S.bx, S.by + 2.6, -S.gap - 1.4); poseBuddha(monk, time * 4.6, walking); monk.glow.material.opacity = (fin?.stage >= 5 ? .2 : .4) + Math.sin(time * 1.6) * .05; const face = fin && fin.stage >= 5 && fin.t > .8; monk.root.rotation.y = damp(monk.root.rotation.y, face ? Math.PI : 0, 2.4, dt); monk.glow.position.z = face ? .35 * Math.sign(Math.cos(monk.root.rotation.y)) * -1 : -.35;
@@ -342,14 +386,15 @@ function step(dt) {
   for (let i = lotuses.length; i--;) { const l = lotuses[i], z = S.D - l.d; if (z > 6 || (fin?.stage === 5 && z > -1.6)) { lotuses.splice(i, 1); continue; } l.b = Math.min(1, l.b + dt * 2.5); if (n < 40) { dummy.position.set(l.x, .02, z); dummy.rotation.set(0, l.d, 0); dummy.scale.setScalar(1.25 * l.b); dummy.updateMatrix(); lotusMesh.setMatrixAt(n++, dummy.matrix); } } lotusMesh.count = n; lotusMesh.instanceMatrix.needsUpdate = true;
   if (mother.visible) { mother.position.set(-3.1, 0, S.D - fin.md); if (mother.position.z > 9) mother.visible = false; }
   // poses
-  const kneel = fin?.stage === 5 && fin.t > 3.2 ? Math.min(1, (fin.t - 3.2) * .8) : 0, stand = fin?.stage === 5 && !kneel && S.v < 4;
-  const st = { phase: S.phase, slide: S.slide > 0 ? 1 - S.slide / .68 : 0, vy: S.vy, hurt: S.inv > 1.2 && S.gear < 2, air: air && !fly, fly, ride: ride && !fly, slash: S.slash, lean: clamp((px - S.x) / dt * -.035 * -1, -.35, .35), kneel, stand };
+  const kneel = fin?.stage === 5 && fin.t > 3.2 ? Math.min(1, (fin.t - 3.2) * .8) : 0, stand = fin?.stage === 5 && !kneel && S.v < 4, pray = fin?.stage === 5 && fin.t > 2.4;
+  const st = { phase: S.phase, slide: S.slide > 0 ? 1 - S.slide / .68 : 0, vy: S.vy, hurt: S.inv > 1.2 && S.gear < 2, air: air && !fly, fly, ride: ride && !fly, slash: S.slash, metta: S.metta, pray, lean: clamp((px - S.x) / dt * -.035 * -1, -.35, .35), kneel, stand };
   st.dead = S.dead ? S.dead.t + .01 : 0; hero.root.position.set(S.x, S.y, 0);
-  if (S.rage > 0) hero.body.rotation.y += dt * 15; else hero.body.rotation.y = damp(hero.body.rotation.y % (Math.PI * 2), 0, 14, dt); poseAhimsaka(hero, st, dt); hero.beads.count = menu ? 34 : clamp(Math.ceil(S.fingers / GOAL * hero.beadMax), 1, hero.beadMax); hero.root.visible = !(S.inv > 0 && !S.dead && !ride && Math.floor(S.inv * 12) % 2);
+  if (S.rage > 0 && !S.monk) hero.body.rotation.y += dt * 15; else hero.body.rotation.y = damp(hero.body.rotation.y % (Math.PI * 2), 0, 14, dt); poseAhimsaka(hero, st, dt); hero.beads.count = menu ? 34 : clamp(Math.ceil(S.fingers / GOAL * hero.beadMax), 1, hero.beadMax); hero.root.visible = !(S.inv > 0 && !S.dead && !ride && Math.floor(S.inv * 12) % 2);
   kan.root.visible = st.ride; if (st.ride) { kan.root.position.set(S.x, S.y, 0); poseBeast(kan, time * 15); }
   shieldFx.visible = S.paritta; shieldFx.position.set(S.x, S.y + 1.05, 0); shieldFx.material.uniforms.k.value = .85 + Math.sin(time * 5) * .25;
+  ringFx.visible = S.metta > .01; if (ringFx.visible) { const k = 1 - S.metta, w = 1.2 + k * 11; ringFx.position.set(S.x, .16, -1 - k * 3); ringFx.scale.set(w, 1, w); ringFx.material.opacity = S.metta * .8; }
   slashFx.position.set(S.x, S.y + 1.25, -.5); slashFx.rotation.z = -.8 + S.slash * 1.8; slashFx.material.uniforms.k.value = S.slash * 2; slashFx.visible = S.slash > .01; slashFx.material.uniforms.c.value.set(S.rage > 0 ? 0xff2010 : 0xffd890);
-  if (S.dead && S.dead.t > 1.5 && mode !== 'over') { const [t, x] = DEATHS[S.dead.id] || DEATHS.shade; results(t, `${x} ${pick(DEATH_CLOSERS)}`); }
+  if (S.dead && S.dead.t > 1.5 && mode !== 'over') { const [t, x] = S.monk ? MONK.death : DEATHS[S.dead.id] || DEATHS.shade; if (S.monk) results(t, `${x} ${pick(MONK.closers)}`); else results(t, `${x} ${pick(DEATH_CLOSERS)}`); }
   sparksStep(dt, dz); bitStep(dt, dz); looseStep(dt, dz); moteStep(dt, dz); cameraStep(dt); if (!menu) hud();
   $('veil').style.opacity = S.hind?.id === 'sloth' ? .3 + .42 * Math.max(0, Math.sin(time * 1.9)) ** 2 : fin?.stage === 5 ? 0 : S.dead ? Math.min(.35, S.dead.t * .3) : 0;
 }
@@ -361,10 +406,10 @@ function cameraStep(dt) {
   let x = S.x * .68, y = 3.75 + S.y * .72 + por * 1.4, z = 5.9 + por * 4.6, lx = S.x * .6, ly = 1.3 + S.y * .6, lz = -8;
   if (mode === 'menu') { x = 1.7 + Math.sin(time * .22) * .6; y = 2.3; z = 4.9 + por * 3; lx = -.1; ly = 1.75 - por * .4; lz = -5; }
   if (end) { const k = Math.min(1, fin.t / 4); x = lerp(x, 4.4, k); y = lerp(y, 2.0, k); z = lerp(z, 2.6 + por * 4, k); lx = lerp(lx, -.2, k); ly = 1.2; lz = lerp(lz, -2.8, k); }
-  const s = mode === 'menu' || end ? 2.5 : 10; cp.set(damp(cp.x, x, s, dt), damp(cp.y, y, 6, dt), damp(cp.z, z, 5, dt)); cl.set(damp(cl.x, lx, s, dt), damp(cl.y, ly, 6, dt), damp(cl.z, lz, 5, dt));
+  const s = mode === 'menu' || end ? 2.5 : S.rise > 0 ? lerp(10, 1.6, Math.min(1, S.rise)) : 10, q = Math.min(1, s / 5); cp.set(damp(cp.x, x, s, dt), damp(cp.y, y, 6 * q, dt), damp(cp.z, z, 5 * q, dt)); cl.set(damp(cl.x, lx, s, dt), damp(cl.y, ly, 6 * q, dt), damp(cl.z, lz, 5 * q, dt));
   if (S.open > 0 && mode === 'run') { // in front of his face, round his side, and back to the run
     const k = 1 - S.open / OPEN, e = k < .28 ? 0 : (k - .28) / .72, q = e * e * (3 - 2 * e), a = lerp(2.75, 0, q), rr = lerp(1.75 + k * .8, Math.hypot(5.9 + por * 4.6, 0), q); cp.set(S.x * .68 * q + Math.sin(a) * rr, lerp(1.75, 3.75 + por * 1.4, q), Math.cos(a) * rr); cl.set(S.x * lerp(1, .6, q), lerp(1.62, 1.3, q), lerp(0, -8, q * q)); }
-  cam.position.copy(cp); cam.position.x += (rnd() - .5) * shake * .7 + Math.sin(time * 2.1) * S.rs * .9; cam.position.y += (rnd() - .5) * shake * .7; cam.up.set(Math.sin(time * 1.5) * .14 * S.rs, 1, 0); cam.lookAt(cl); const fov = end || mode === 'menu' ? 50 : S.open > 1.2 && mode === 'run' ? 46 : 60 + clamp((S.v - 14) * .5, 0, 11) + (S.rage > 0 ? 6 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov = damp(cam.fov, fov, 3, dt); cam.updateProjectionMatrix(); } sky.position.copy(cam.position); skyU.t.value = time; flameT.value = time;
+  cam.position.copy(cp); cam.position.x += (rnd() - .5) * shake * .7 + Math.sin(time * 2.1) * S.rs * .9; cam.position.y += (rnd() - .5) * shake * .7; cam.up.set(Math.sin(time * 1.5) * .14 * S.rs, 1, 0); cam.lookAt(cl); const fov = end || mode === 'menu' ? 50 : S.open > 1.2 && mode === 'run' ? 46 : 60 + clamp((S.v - 14) * .5, 0, 11) + (S.rage > 0 && !S.monk ? 6 : 0); if (Math.abs(cam.fov - fov) > .05) { cam.fov = damp(cam.fov, fov, 3, dt); cam.updateProjectionMatrix(); } sky.position.copy(cam.position); skyU.t.value = time; flameT.value = time;
 }
 
 // ---------- loop, with quality that adapts to the machine ----------

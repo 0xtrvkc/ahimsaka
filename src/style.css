@@ -89,3 +89,5 @@ body:has(#tale:not(.out))>:is(.screen,#snd){visibility:hidden}
 @media (prefers-reduced-motion:reduce){#tale :is(.bg,.who,.blade,.glow,.fog,.walk i,.halo){animation:none}}
 
 .cut{color:#ffc93c}.dodge{color:#ff6a50}#teach.gold{box-shadow:0 0 0 2px var(--gold)}
+
+.monk #fingers{color:#fff3cf}.monk #threadFill{background:linear-gradient(90deg,#ffd98a,#fff)!important}.monk #rage{background:radial-gradient(circle,#1c1f4a 56%,transparent 57%),conic-gradient(#ffd98a var(--k),rgba(14,16,44,.8) 0)}.monk #rage.ready{animation-name:truth}@keyframes truth{to{transform:scale(1.13);box-shadow:0 0 26px #ffd98a}}#howto{overflow-y:auto}

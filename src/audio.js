@@ -42,6 +42,9 @@ export const audio = {
   hit() { drum(70, .9, .35); noise(.4, .25, 500); },
   slash() { noise(.22, .14, 3200, 'bandpass'); },
   smash() { noise(.45, .22, 1200); drum(120, .4, .15); },
+  /** The wave of loving-kindness: a soft bowl. */
+  metta() { bell(root * 2, .2, 2.2); bell(root * 3, .1, 1.8, .04); bell(root * 4, .07, 1.5, .09); noise(.5, .05, 1800, 'bandpass'); },
+  calm() { [0, 7, 12].forEach((s, i) => bell(root * 4 * 2 ** (s / 12), .1, .9, i * .05)); },
   clang() { [1, 2.76, 5.4].forEach((k, i) => tone('triangle', 520 * k, .16 / (i + 1), .35 - i * .08)); noise(.18, .06, 4200, 'bandpass'); },
   jump() { noise(.08, .12, 900); }, slide() { noise(.14, .3, 600); },
   mara() { pluck(root, .3, 1.4, 'sawtooth'); pluck(root * 1.06, .3, 1.4, 'sawtooth'); },

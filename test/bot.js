@@ -11,15 +11,18 @@ window.bot = function (opts = {}) {
       let want = row && row.d - S.D < horizon ? row.safe : S.lane; if (f.length && Math.random() < skill) { const l = Math.round(f[0].x / A.LANE); if (!blocked(l)) want = l; }
       if (S.power.iddhi > 1 ) { const g = A.fingers.find(f => f.d > S.D + 1 && f.y > 4); if (g) want = Math.round(g.x / A.LANE); }
       if (want !== S.lane) { const n = S.lane + Math.sign(want - S.lane); if (!near.some(e => e.lane === n && Math.abs(e.d - S.D) < 2.2)) { A.act(want < S.lane ? 'l' : 'r'); wait = .1; } }
-      const e = near.filter(e => e.lane === S.lane).sort((a, b) => a.d - b.d)[0]; if (e) { const tt = (e.d - S.D) / S.v; if (e.id === 'shade' && e.d - S.D < 6) A.act('s'); else if (e.kind === 'low' && tt < .36 && tt > .1) A.act('u'); else if (e.kind === 'high' && tt < .3) A.act('d'); }
+      const e = near.filter(e => e.lane === S.lane).sort((a, b) => a.d - b.d)[0]; if (e) { const tt = (e.d - S.D) / S.v; if (S.monk && e.cut) { if (e.d - S.D < 9) A.act('s'); } else if (e.id === 'shade' && e.d - S.D < 6) A.act('s'); else if (e.kind === 'low' && tt < .36 && tt > .1) A.act('u'); else if (e.kind === 'high' && tt < .3) A.act('d'); }
     }
     A.advance(dt); if (S.gear < gear) log.hits.push([Math.round(S.D), (S.dead?.id) || (A.ents.find(e => e.hit)?.id)]); gear = S.gear; if (S.hind) log.hind.add(S.hind.id); for (const k in S.power) if (S.power[k] > 0) log.pw[k] = 1;
   }
-  const S = A.S; window.__manual = !!opts.hold; return JSON.stringify({ t: Math.round(t), mode: A.mode, D: Math.round(S.D), v: +S.v.toFixed(1), fingers: S.fingers, score: Math.round(S.score), chain: S.best, dead: S.dead?.id, hits: log.hits, hind: [...log.hind], pw: Object.keys(log.pw), stage: S.fin?.stage });
+  const S = A.S; window.__manual = !!opts.hold; return JSON.stringify({ t: Math.round(t), mode: A.mode, D: Math.round(S.D), v: +S.v.toFixed(1), fingers: S.fingers, score: Math.round(S.score), chain: S.best, dead: S.dead?.id, hits: log.hits, hind: [...log.hind], pw: Object.keys(log.pw), stage: S.fin?.stage, lotus: S.lotus, monkFrom: S.monk });
+};
+// Starts straight in the monk's half. monk(200) then plays 200 seconds of it as the fairness test does.
+window.monk = function (lotus = 0) { const A = window.__ahimsaka; ending(28.95); for (let i = 0; i < 1200 && !A.S.monk; i++) A.advance(1 / 60); A.S.lotus = lotus; return A.mode;
 };
 // Is there always a way through? Checks that the monk's lane is never blocked.
-window.fairness = function (seconds = 400) {
-  const A = window.__ahimsaka; window.__manual = true; A.start(); let bad = 0, rows = new Set(), clip = 0; for (let i = 0; i < seconds * 60; i++) { const S = A.S; S.gear = 2; S.inv = 1; A.advance(1 / 60); if (A.mode !== 'run') break;
+window.fairness = function (seconds = 400, asMonk) {
+  const A = window.__ahimsaka; window.__manual = true; asMonk ? monk() : A.start(); window.__manual = true; let bad = 0, rows = new Set(), clip = 0; for (let i = 0; i < seconds * 60; i++) { const S = A.S; S.gear = 2; S.inv = 1; A.advance(1 / 60); if (A.mode !== 'run') break;
     for (const r of S.rows) if (!rows.has(r)) { rows.add(r); const inRow = A.ents.filter(e => Math.abs(e.d - r.d) < 2 && !e.run); if (!r.full && inRow.some(e => e.lane === r.safe)) bad++; if (inRow.length === 3 && !inRow.some(e => e.kind !== 'tall')) bad++; }
     for (const e of A.ents) if (!e.gone && !r_full(S, e) && Math.abs(e.d - S.D - S.gap) < e.depth && Math.abs(S.bx - e.lane * A.LANE) < 1.15 && !e.clip) { e.clip = 1; clip++; } }
   window.__manual = false; return JSON.stringify({ rows: rows.size, blockedSafeLanes: bad, monkTouchedObstacle: clip, D: Math.round(A.S.D) }); function r_full(S, e) { return S.rows.some(r => r.full && Math.abs(r.d - e.d) < 2); }

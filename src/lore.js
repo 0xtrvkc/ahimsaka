@@ -52,6 +52,7 @@ export const DEATHS = {
   ironbough:   ['Simbali tree', 'In Avīci the trees have iron thorns, sixteen finger-breadths long. He counted.'],
   cauldron:    ['Lohakumbhī', 'The copper cauldron. It is said to take thirty thousand years to sink to the bottom.'],
   hound:       ['Hounds of Avīci', 'No one trained these dogs. They came with the kamma.'],
+  stones:      ['Stoned', 'Clods, sticks and potsherds, thrown from far off.'],
   shade:       ['Māra’s army', 'Desire, discontent, hunger, craving, sloth, fear, doubt. He met them all at once.'],
 };
 export const DEATH_CLOSERS = [
@@ -62,7 +63,31 @@ export const DEATH_CLOSERS = [
 export const HIT_LINES = ['The shield is gone.', 'The bow and quiver are gone.'];
 
 export const ENDING = {
-  freed: ['Ahimsaka', 'He threw his sword into the ravine and bowed at the monk’s feet. “Come, bhikkhu,” said the Buddha. He was named the Harmless One at birth. Today the name is true.'],
+  // Theragāthā 871 and Dhammapada 173, in our own words
+  arahant: ['The moon, free of cloud', 'Nine hundred and ninety-nine fingers taken. Nine hundred and ninety-nine kindnesses given back. Whoever covers the harm he did with good lights up this world, like the moon when the clouds let go of it.'],
+};
+
+// ---------- the second half: Ahimsaka the monk (MN 86, after his ordination) ----------
+export const MONK = {
+  hits: [['His bowl is broken.', '“Bear it, brahmin. Bear it.”'], ['His robe is torn.', 'One more hit like that and he cannot go on.']],
+  death: ['Bear it', 'He walked back with his head cut, his bowl broken and his robe in shreds. “Bear it, brahmin,” said the Buddha. He got up the next morning and went out again.'],
+  closers: ['The Buddha is waiting for him.', 'Tomorrow, another alms round.', 'He was harmed today. He harmed no one.'],
+  opening: [['A', 'He turned around. For me.'], ['A', 'No sword. My hands feel so light.']],
+  metta: [['A', 'May you be well.'], ['A', 'Be at ease, friend.'], ['A', 'No one here will hurt you.'], ['M', 'That was one of my BEST ones!'], ['M', 'Stop being nice to them!']],
+  truth: [['A', 'Since my noble birth, I have harmed no living being. By this truth, be safe.']],
+  hurt: [['A', 'It hurts. I will bear it.'], ['A', 'That one, I earned.'], ['V', 'That is for my brother!'], ['V', 'Go back to your forest!'], ['M', 'You could always pick up a sword again.']],
+  near: [['A', 'Careful. Careful.'], ['V', 'He did not even shout at us.'], ['M', 'Almost.']],
+  idle: [['A', 'He is still ahead. Now I know why.'], ['A', 'I stopped, and now I can keep up.'], ['V', 'Is that... no. It cannot be.'], ['M', 'You miss it. Admit you miss it.'], ['V', 'He is collecting WHAT now?']],
+  counts: [[25, 'A', 'Twenty-five. One for each. Every one.'], [100, 'V', 'He bowed to me. HIM. To ME.'], [250, 'K', 'If I saw him shaved and robed? I would bow to him... That is HIM?'], [400, 'M', 'Come back! We had something!'], [500, 'W', 'He said, “By this truth, may you be well.” Mother and child, both well!'], [700, 'A', 'Seven hundred. This time I feel every one.'], [900, 'V', 'Leave some rice out for him tomorrow.'], [980, 'A', 'I am not counting to be finished.']],
+  places: {
+    jetavana: [['V', 'A new monk! He looks... familiar.'], ['A', 'So quiet. You can hear the leaves.'], ['V', 'Gold on the ground and nobody picks it up.']],
+    savatthi: [['K', 'Guards, stand down. He has no weapon. He has no ANYTHING.'], ['F', 'Fresh mangoes! ...For you? Free.'], ['G', 'We built all those gates for this man?']],
+    kosala: [['V', 'He is back! With a bowl! Just a bowl!'], ['V', 'You can come home now, everyone.'], ['A', 'I am sorry about the village.']],
+    taxila: [['S', 'Top of the class, finally.'], ['T', 'I should not have asked for the fingers.'], ['A', 'I forgive you, teacher.']],
+    jalini: [['W', 'We came as one. Just me. It is safe now.'], ['A', 'My old forest. It was never the trees that were frightening.'], ['W', 'Forty of us, and not one lost finger!']],
+  },
+  sight: { shade: [['A', 'He is only hungry. Send him kindness.'], ['M', 'Boo. ...Why is it smiling?']], stones: [['V', 'Throw them! It is Aṅgulimāla!'], ['A', 'Stones. Let them turn to flowers.']], elephant: [['A', 'The Buddha calmed one of these once. Breathe.']], bull: [['A', 'Easy, big one.']], tiger: [['A', 'We both used to be the scary thing here.']], horse: [['K', 'No! Not at HIM! Turn around!']] },
+  powers: { vessantara: ['A', 'He gave everything. I will give double.'], iddhi: ['A', 'Light. So this is what light means.'], paritta: ['A', 'They chant my words now, for mothers giving birth.'] },
 };
 
 // ---------- talk. Everyone has something to say except the monk, who only speaks once, at the end. ----------
@@ -73,6 +98,7 @@ export const SIGHT = { // shouted the first time each thing comes up in a run
   jars: [['V', 'Not the good jars!'], ['A', 'Pots! Over or through!']], fence: [['A', 'They ran away and still shut the gate.']], yoke: [['A', 'Yoke! Head down!']], oxcart: [['A', 'Parked. In the middle. Of the road.']], bull: [['V', 'Mind the bull! He is upset!'], ['A', 'Nobody told me about a bull!']],
   log: [['A', 'Log! Jump!']], roots: [['A', 'Even the trees grab at people here.']], bough: [['A', 'Low branch! Duck!']], banyan: [['A', 'Big tree. Go around. Go around!']], termite: [['A', 'Is that anthill smoking?']], tiger: [['A', 'I am the scary thing in this forest! Me!'], ['W', 'The tiger is running from him!']],
   spears: [['G', 'Spears down! He is coming!'], ['A', 'Spears! Up and over!']], crates: [['F', 'MY MANGOES!'], ['F', 'You break it, you buy it!']], torana: [['G', 'Close the gate! Lower! LOWER!']], cetiya: [['A', 'A shrine. Go around. I am not that far gone.']], horse: [['K', 'Five hundred horsemen! Send one!'], ['A', 'Cavalry! They sent cavalry!']],
+  stones: [['V', 'Throw them!']],
   firepit: [['A', 'Hot! Hot! Hot!']], ironbough: [['A', 'Iron thorns. Of course they are iron.']], cauldron: [['H', 'Soup is on.'], ['H', 'We saved you a pot.']], hound: [['A', 'Good dog? No. Bad dog. BAD DOG!']], shade: [['M', 'Boo.'], ['A', 'One of Māra’s! Cut it down!']],
 };
 export const PLACETALK = {

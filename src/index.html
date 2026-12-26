@@ -14,7 +14,7 @@
 <div id="veil"></div>
 
 <div id="hud" hidden>
-  <div id="garland"><div class="row"><b id="fingers">0</b><span>of 999 fingers</span></div><div class="thread"><i id="threadFill"></i></div><div id="gear"></div></div>
+  <div id="garland"><div class="row"><b id="fingers">0</b><span id="ofWhat">of 999 fingers</span></div><div class="thread"><i id="threadFill"></i></div><div id="gear"></div></div>
   <div id="score"><b id="scoreN">0</b><span id="mult"></span></div>
   <div id="powers"></div>
 </div>
@@ -45,6 +45,7 @@
     <dt><kbd>P</kbd><kbd>M</kbd></dt><dd>Pause, and sound on or off.</dd>
   </dl>
   <p>The monk always walks the safe lane, and lotuses open where he steps. The fingers mostly lie where it is dangerous. You need 999 of them. You can take two hits, and the third ends the run.</p>
+  <p><b class="cut">After 999 fingers</b> he becomes a monk and the run goes on with the same score. Collect white lotuses. Space now calms ghosts, animals and flying stones. Dodge the rest.</p>
   <div class="btns"><button id="howBack" class="main">Back</button></div>
 </section>
 
@@ -52,7 +53,7 @@
   <h2 id="overTitle"></h2>
   <p id="overText"></p>
   <table><tbody>
-    <tr><th>Fingers</th><td id="oF"></td></tr><tr><th>Distance</th><td id="oD"></td></tr>
+    <tr><th>Fingers</th><td id="oF"></td></tr><tr id="oLr" hidden><th>Lotuses</th><td id="oL"></td></tr><tr><th>Distance</th><td id="oD"></td></tr>
     <tr><th>Longest chain</th><td id="oC"></td></tr><tr><th>Score</th><td id="oS"></td></tr>
   </tbody></table>
   <p id="newBest"></p>

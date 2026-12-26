@@ -5,6 +5,7 @@ const DYES = [0x8f2a22, 0xc78a22, 0x2c4a6e, 0x7a3350, 0x54602c];
 export function shapes({ box, rod, lash, sheet, oilLamp }) {
   const times = (n, f) => { for (let i = 0; i < n; i++) f(i); };
   const book = (b, x, y, z, r, c = 0x8f2a22) => { times(6, q => b.box(q % 2 ? 0xd8bf8a : 0xc4a870, [x, y - .06 + q * .024, z], [.5, .02, .8], r, { m: 'wood' })); for (const s of S2) b.box(DARK, [x, y + s * .09, z], [.54, .028, .84], r, { m: 'wood' }); b.box(c, [x, y, z], [.56, .215, .05], r, { m: 'cloth' }); };
+  const eyes = (b, c, dx, y, z, r, x = 0) => { for (const s of S2) b.sph(c, [x + s * dx, y, z], [r, r * .52, r * .5], [0, 0, s * .35], { glow: 1, boost: 2.6 }); };
   const poles = (b, h = 2.5, m = 'bark', c = TIMBER, r = .08) => { for (const s of S2) rod(b, c, [s * 1.05, -.05, 0], [s * 1.02, h, 0], r, m); };
   const fruit = (b, c, x, y, z, w, r, n = 16) => times(n, i => { const a = i * 2.4, q = w * Math.sqrt(i / n); b.sph(c, [x + Math.cos(a) * q, y + (w - q) * .55, z + Math.sin(a) * q], [r, r * 1.1, r], [a, 0, a], { lo: 1, m: 'leather', jitter: .5 }); });
   const shaft = (b, r, y0, y1, seg, c = SAND, fl = 0) => { b.lathe(c, [[r * 1.12, y0], [r, y0 + .15], [r * .9, y1], [.001, y1]], O, O, 1, { seg, m: 'stone' }); times(fl, i => { const a = i / fl * P * 2; b.cyl(c, [Math.cos(a) * r * .96, (y0 + y1) / 2, Math.sin(a) * r * .96], r * .13, r * .15, y1 - y0 - .1, O, { seg: 6, m: 'stone' }); }); };
@@ -105,10 +106,31 @@ export function shapes({ box, rod, lash, sheet, oilLamp }) {
         times(7, i => b.sph(0x3a2a26, [Math.cos(i * .9) * .75, .25, Math.sin(i * .9) * .7], [.3, .34, .28], [i, i, 0], { m: 'rock' })); b.lathe(0x5a4a44, [[.001, .5], [.7, .55], [1.02, .95], [1.06, 1.1], [.98, 1.08], [.001, .9]], O, O, 1, { seg: 34, m: 'rust' }).cyl(0xff7a1a, [0, 1.02, 0], .95, .95, .04, O, { glow: 1, boost: 1.6, seg: 28 }); times(7, i => b.flame([Math.cos(i * .9) * .5, 1.0, Math.sin(i * .9) * .5], .6, 1.1)); times(6, i => b.flame([Math.cos(i + .4) * .5, 0, Math.sin(i + .4) * .5], .6, .7)); },
       b => { // a hanging pot on chains between iron horns
         for (const s of S2) b.limb(IRON, [[s * .95, 0, 0], [s * 1.1, 1.4, 0], [s * .8, 2.4, 0], [s * .15, 2.85, 0]], [.13, .11, .08, .04], { n: 16, seg: 8, m: 'iron' }); times(6, i => b.tor(IRON, [0, 2.7 - i * .14, 0], .07, .02, [0, i % 2 * P / 2, 0], { seg: 10, m: 'iron' })); b.lathe(0x6a5044, [[.001, .7], [.4, .74], [.66, 1.1], [.68, 1.45], [.56, 1.75], [.64, 1.84], [.58, 1.84]], O, O, 1, { seg: 28, m: 'rust' }).cyl(0xff7a1a, [0, 1.76, 0], .55, .55, .04, O, { glow: 1, boost: 1.6, seg: 22 }); times(8, i => b.flame([Math.cos(i * .8) * .4, 0, Math.sin(i * .8) * .4], .7, 1)); }],
+    // Māra's army, one of each kind
+    shade: [
+      b => { // a peta, the hungry ghost: a huge belly, a needle-thin neck, never full
+        eyes(b, 0x9dffb0, .045, 2.33, .19, .034); b.sph(0x24382c, [0, 1.02, .2], [.42, .4, .36], O, { m: 'skin' }); b.sph(0x0a120d, [0, 1.0, .555], [.04, .05, .02], O); b.sph(0x060a08, [0, 2.2, .2], [.045, .075, .02], O); b.limb(0xa03a48, [[0, 2.17, .22], [0, 2.02, .27], [.03, 1.86, .25]], [.022, .026, .012], { n: 8, seg: 6, m: 'wet' }); for (const s of S2) b.limb(0x24382c, [[s * .24, 1.62, .1], [s * .5, 1.25, .35], [s * .34, 1.0, .7]], [.045, .035, .03], { n: 8, seg: 6, m: 'skin' }); b.lathe(0xb0844c, [[.001, 0], [.13, .02], [.2, .1], [.18, .1], [.11, .04], [.001, .02]], [0, .95, .78], O, 1, { seg: 16, m: 'wood' }); },
+      b => { // a yakkha: horns, tusks and a trident
+        eyes(b, 0xff3a1a, .08, 1.93, .3, .036); for (const s of S2) { b.limb(0xcdbb94, [[s * .13, 2.08, .05], [s * .36, 2.2, .06], [s * .42, 2.5, .1], [s * .3, 2.68, .14]], [.07, .06, .04, .008], { n: 14, seg: 8, m: 'wood' }); b.limb(0xf0e6cc, [[s * .075, 1.76, .27], [s * .1, 1.8, .34], [s * .11, 1.9, .35]], [.022, .018, .004], { n: 6, seg: 6, m: 'glaze' }); } b.box(0x120304, [0, 1.78, .28], [.17, .035, .03], O); rod(b, DARK, [.98, 0, .25], [.98, 2.05, .25], .035); b.cyl(IRON, [.98, 2.05, .25], .025, .025, .46, [0, 0, P / 2], { m: 'iron' }); for (const x of [-.22, 0, .22]) b.cone(IRON, [.98 + x, x ? 2.27 : 2.36, .25], .04, x ? .44 : .62, O, { m: 'iron' }); for (let i = 0; i < 9; i++) { const a = -.95 + i * .2375; b.sph(0xd9cfba, [Math.sin(a) * .42, 1.5 - Math.cos(a) * .24, .3 + Math.cos(a) * .06], [.05, .06, .05], O, { m: 'stone', lo: 1 }); } },
+      b => { // three small ones, with a cold flame over each
+        for (const [x, y, z, k] of [[-.62, 1.49, .15, .66], [.6, 1.65, .1, .66], [0, 2.13, -.45, .7]]) { eyes(b, 0x7ac8ff, .062 * k, y, z + .245 * k, .03, x); b.sph(0x2a6cff, [x, y + .42, z], [.055, .09, .055], O, { glow: 1, boost: 1.6 }); b.sph(0xcfeaff, [x, y + .4, z], [.028, .05, .028], O, { glow: 1, boost: 2.4 }); } },
+      b => { // Taṇhā, one of Māra's three daughters: gold, flowers and a jewel held out
+        eyes(b, 0xff8ad0, .058, 2.01, .215, .026); const g = { m: 'brass' }; b.tor(0xd9a53a, [0, 2.16, .02], .17, .022, [P / 2 - .25, 0, 0], g); for (let i = 0; i < 5; i++) b.cone(0xd9a53a, [(i - 2) * .07, 2.29 - Math.abs(i - 2) * .03, .15 - Math.abs(i - 2) * .025], .03, .2 - Math.abs(i - 2) * .035, O, g); b.sph(0xff2a6a, [0, 2.21, .19], .03, O, { glow: 1, boost: 1.5 }); for (let i = 0; i < 15; i++) { const a = -1.25 + i * .178; b.sph(i % 2 ? 0xff7ab0 : 0xffc23a, [Math.sin(a) * .3, 1.62 - Math.cos(a) * .42, .24 + Math.cos(a) * .1], [.055, .05, .055], O, { m: 'leather', lo: 1 }); } b.add(new THREE.OctahedronGeometry(.15), 0xff2a5a, [0, 1.2, .72], O, 1, { glow: 1, boost: 1.3 }); for (const s of S2) b.limb(0x2a1024, [[s * .3, 1.55, .1], [s * .4, 1.2, .35], [s * .1, 1.1, .66]], [.06, .05, .035], { n: 8, seg: 7, m: 'skin' }); },
+      b => { // a captain of the army: crested helmet, round shield and spear
+        eyes(b, 0xffb03a, .062, 2.1, .27, .026); b.lathe(0x8a6a34, [[.27, -.06], [.26, .05], [.2, .2], [.06, .29], [.001, .3]], [0, 2.2, .02], O, 1, { seg: 20, m: 'brass' }); for (let i = 0; i < 7; i++) b.cone(0xa02018, [0, 2.52 + Math.sin(i * .5) * .04, .2 - i * .075], .05, .26, [-.2 - i * .12, 0, 0], { m: 'cloth' }); b.lathe(0x5a2a1a, [[.44, -.02], [.46, 0], [.42, .04], [.2, .1], [.001, .12]], [-.55, 1.15, .42], [P / 2, 0, 0], 1, { seg: 26, m: 'leather' }); b.tor(0x9a7230, [-.55, 1.15, .42], .45, .025, O, { m: 'brass' }); b.sph(0x9a7230, [-.55, 1.15, .55], [.1, .1, .06], O, { m: 'brass' }); rod(b, DARK, [.72, 0, .3], [.72, 2.5, .3], .03); b.cone(0xb9bec2, [.72, 2.68, .3], .065, .4, O, { m: 'steel' }); }],
+    // what people threw at him on his alms round. They turn to flowers.
+    stones: [
+      b => { for (const [x, y, z, r] of [[0, 1.75, .1, .34], [-.62, 1.5, -.3, .2]]) b.sph(0x9a5a34, [x, y, z], [r * 1.1, r * .8, r], [x, y, 0], { m: 'mud', fine: .2 }); for (let i = 0; i < 4; i++) b.box(0xa85a38, [.35 + (i % 2) * .4, 1.4 + i * .22, .2 - i * .2], [.28, .06, .22], [i, i * 2, i * .7], { m: 'leather' }); },
+      b => { times(4, i => rod(b, TIMBER, [-.75 + i * .42, 1.35 + (i % 2) * .45, -.3], [-.35 + i * .42, 1.75 - (i % 2) * .2, .35], .05)); b.sph(0x8d857a, [.1, 1.95, 0], [.22, .17, .2], O, { m: 'rock', fine: .2 }); }],
   };
 }
+
 /** Where the scanned bodies stand in each shape: [x, z, turn, width, height, depth]. */
+const N = [0, 0, 0, 1, 1, 1];
+/** A cast of light for bodies that share one shape. */
+export const TINT = { shade: [0, 0x0d2a1c, 0x3a0a06, 0x101c3c, 0x34082c, 0x2a1c06] };
 export const STAND = {
+  shade: [[N], [[0, 0, 0, .68, 1.16, .7]], [[0, 0, 0, 1.28, .96, 1.2]], [[-.62, 0, .15, .62, .74, .66], [.6, 0, .1, .62, .82, .66], [0, 0, -.45, .7, 1.06, .7]], [[0, 0, 0, .82, 1, .84]], [[0, 0, 0, 1.08, 1.05, 1.05]]],
   roots: [[[0, 0, 0, 1, 1, 1]], [[0, 0, P, 1.05, .8, 1.25]], [[-.35, 0, .5, .75, 1.05, .8], [.45, .05, 2.4, .7, .85, .8]]],
   banyan: [[[0, 0, 0, 1, 1, 1]], [[0, 0, 2.1, .85, 1.1, .85]], [[0, 0, 0, 1.08, .92, 1.04]]],
   termite: [[[0, 0, 0, 1, 1, 1]], [[-.42, 0, 1, .62, .8, .7], [.48, .1, 3, .55, 1.05, .6]], [[0, 0, 2.2, .72, 1.3, .8]]],
