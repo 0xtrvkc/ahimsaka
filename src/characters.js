@@ -89,6 +89,20 @@ function runArm(P, s, k, sw = swing(P, s)) { const x = s === 'L' ? 1 : -1, a = T
 function prayArms(P, k, low = 0) { for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; arm(P, s, V(x * .42, -.9, .3 - low * .1), V(-x * .6, .78 - low * .2, .5), k); } }
 /** Arms hanging at rest. */
 function restArms(P, k) { for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; arm(P, s, V(x * .2, -1, .02), V(x * .04, -1, .2), k); } }
+/** The same for a leg. The knee folds the way a knee does, so the shin's direction also turns the thigh outward. */
+function leg(P, s, up, fore, foot) {
+  const A = P.A, at = n => A.q[A.list.indexOf(A.bone[n])], ur = V().copy(A.bone['calf' + s].position).normalize(), fr = V().copy(A.bone['foot' + s].position).normalize(), side = V(1, 0, 0), hr = side.clone().addScaledVector(ur, -side.dot(ur)).normalize(), hf = side.addScaledVector(fr, -side.dot(fr)).normalize();
+  up.normalize(); fore.normalize(); _h.crossVectors(up, fore).normalize(); _w.copy(at('pelvis'));
+  frame(_u, up, _h).multiply(frame(_g, ur, hr).invert()); frame(_f, fore, _h).multiply(frame(_g, fr, hf).invert());
+  at('calf' + s).copy(_u).invert().multiply(_f); at('thigh' + s).copy(_w).invert().multiply(_u); at('foot' + s).setFromAxisAngle(_x, foot);
+}
+/** Seated in the air, legs crossed, back straight, the right hand resting on the left in his lap: how the Buddha sits. */
+function sit(P, t) {
+  const A = P.A, b = Math.sin(t * 1.7); for (const n of ['pelvis', 'spine1', 'spine2', 'spine3', 'neck', 'head', 'clavL', 'clavR']) A.q[A.list.indexOf(A.bone[n])].identity(); bend(P, 'spine2', _x, b * .012); bend(P, 'head', _x, .16);
+  A.p.set(0, -.3 + b * .045, 0);
+  leg(P, 'L', V(.86, -.16, .5), V(-.95, -.03, .06), .8); leg(P, 'R', V(-.86, -.14, .5), V(.95, .07, .22), .8);
+  for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; arm(P, s, V(x * .34, -.92, .2), V(-x * .9, s === 'R' ? -.47 : -.54, .42), 1); A.q[A.list.indexOf(A.bone['wrist' + s])].setFromAxisAngle(_h.copy(A.bone['hand' + s].position).normalize(), x * -1.1); }
+}
 /** The right hand held up, palm out: "do not be afraid". */
 function calmArms(P, k) { arm(P, 'R', V(-.55, -.35, .75), V(-.12, .95, .3), k); }
 /** Turns him into the monk he becomes, or back. */
@@ -97,11 +111,11 @@ function rideArms(P, t) { const b = Math.sin(t) * .06; for (const s of ['L', 'R'
 export function poseAhimsaka(P, st, dt) {
   const A = P.A, M = A.moves, turn = st.phase / (Math.PI * 2); let name = 'run', t = turn * M.run.dur;
   if (st.dead) { name = 'fall'; t = st.dead * 1.5; } else if (st.kneel) { name = 'kneel'; t = 1.2 + Math.sin(performance.now() / 1400) * .1; } else if (st.stand) { name = 'idle'; t = performance.now() / 1000; } else if (st.ride) { name = 'ride'; t = turn; }
-  else if (st.fly) { name = 'fly'; t = turn * 1.2; } else if (st.slide) { name = 'roll'; t = (.1 + st.slide * .74) * M.roll.dur; } else if (st.air) name = 'leap';
-  if (P.now !== name) { if (P.now) { A.list.forEach((b, i) => P.from[i].copy(b.quaternion)); P.fromP.copy(A.list[0].position).sub(A.hip); P.fade = 0; } P.now = name; P.side = Math.sin(st.phase) > 0; }
+  else if (st.fly) { name = P.monk ? 'sit' : 'fly'; t = turn * 1.2; } else if (st.slide) { name = 'roll'; t = (.1 + st.slide * .74) * M.roll.dur; } else if (st.air) name = 'leap';
+  if (P.now !== name) { if (P.now) { A.list.forEach((b, i) => P.from[i].copy(b.quaternion)); P.fromP.copy(A.list[0].position).sub(A.hip); P.fade = 0; } P.was = P.now; P.now = name; P.side = Math.sin(st.phase) > 0; }
   if (name === 'leap') { // a runner's leap: the stride opens wide in the air, then gathers for the ground
     const k = THREE.MathUtils.clamp((9.8 - st.vy) / 19.6, 0, 1); A.read('run', (P.side ? .5 : 0) * M.run.dur + (.18 + k * .2) * M.run.dur); over(P, 'air', k * M.air.dur * .5, ARMS, .45); bend(P, 'spine1', _x, .1 + k * .12); A.p.y += .04;
-  } else A.read(name, t);
+  } else if (name === 'sit') sit(P, performance.now() / 1000); else A.read(name, t);
   if (st.ride) { A.p.y += .98; A.p.z -= .27; for (const s of ['L', 'R']) { bend(P, 'thigh' + s, _z, s === 'L' ? .5 : -.5); } rideArms(P, st.phase * 2); }
   // the recordings were made for a man with a shield: without it the left arm would stick out, and fly up when the sword swings
   P.bare = THREE.MathUtils.damp(P.bare ?? 0, P.shield.visible ? 0 : 1, 9, dt); const bare = P.bare > .01 && (name === 'run' || name === 'leap'), how = name === 'leap' ? .6 : 1, sw = bare && swing(P, 'L'); if (bare && P.monk) runArm(P, 'R', how);
@@ -109,7 +123,7 @@ export function poseAhimsaka(P, st, dt) {
   if (bare) runArm(P, 'L', P.bare * (how + (1 - how) * Math.min(1, (st.slash || 0) * 5)), sw);
   if (name === 'idle') { P.pray = THREE.MathUtils.damp(P.pray || 0, st.pray ? 1 : 0, 3, dt); if (P.pray > .01) prayArms(P, P.pray); } else if (name === 'kneel') { P.pray = 1; prayArms(P, 1, 1); } else P.pray = 0;
   if (st.metta > 0 && !st.dead && !st.slide) calmArms(P, Math.min(1, st.metta * 3) * Math.min(1, (1 - st.metta) * 12 + .2));
-  P.fade = Math.min(1, P.fade + dt / (st.slide || st.air ? .09 : .16)); const f = P.fade * P.fade * (3 - 2 * P.fade); if (f < 1) { A.q.forEach((q, i) => q.slerpQuaternions(P.from[i], _q.copy(q), f)); A.p.lerpVectors(P.fromP, P.p2.copy(A.p), f); } A.toward(1);
+  P.fade = Math.min(1, P.fade + dt / (name === 'sit' ? .45 : P.was === 'sit' && !st.dead && !st.slide ? .38 : st.slide || st.air ? .09 : .16)); const f = P.fade * P.fade * (3 - 2 * P.fade); if (f < 1) { A.q.forEach((q, i) => q.slerpQuaternions(P.from[i], _q.copy(q), f)); A.p.lerpVectors(P.fromP, P.p2.copy(A.p), f); } A.toward(1);
   P.body.rotation.z = THREE.MathUtils.damp(P.body.rotation.z, st.lean || 0, 14, dt); if (P.robe.visible === P.cloth.visible) P.cloth.visible = !P.robe.visible;
 }
 

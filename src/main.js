@@ -277,7 +277,7 @@ function soothe(e) {
 }
 function smash(e) { if (e.gone) return; note('breaking things'); if (S.monk) { e.gone = true; petals(e.lane * LANE, 1.2, e.z, 30); if (!e.cut) shatter(e.lane * LANE, 1, e.z, SHARDS[e.id] || [0xc98a4a], 8, 4); return; } e.gone = true; const c = SHARDS[e.id] || [0xb00010, 0x5b3420, 0xffb81f]; shatter(e.lane * LANE, 1, e.z, c, 30, 6.5); burst(e.lane * LANE, 1, e.z, 14, c[0], 5, 1.2); if (!calm) shake = Math.max(shake, .22); if (rnd() < .3) bark(pick(SMASHTALK)); }
 function gainPower(id) { note('power-up');
-  const p = POWERS[id]; toast(p.name, S.monk ? p.gloss.replace('Fingers', 'Lotuses').replace('your gear', 'your bowl and robe') : p.gloss); S.barkT = 0; bark(S.monk && MONK.powers[id] || POWERTALK[id]); audio.power(); burst(S.x, 1.2, 0, 22, p.color, 4); S.score += 100;
+  const p = POWERS[id]; toast(p.name, S.monk ? p.gloss.replace('Fingers', 'Lotuses').replace('your gear', 'your bowl and robe').replace('Run on the air', 'Sit on the air') : p.gloss); S.barkT = 0; bark(S.monk && MONK.powers[id] || POWERTALK[id]); audio.power(); burst(S.x, 1.2, 0, 22, p.color, 4); S.score += 100;
   if (id === 'paritta') { S.paritta = true; gearUI(); } else if (id === 'jivaka') { S.gear = 2; gearUI(); } else S.power[id] = p.time;
   if (id === 'iddhi') { const n = 42, len = S.v * (p.time - 1.2); let l = S.lane; for (let i = 0; i < n; i++) { if (i % 7 === 6) l = clamp(l + pick([-1, 1]), -1, 1); fingers.push({ x: l * LANE, y: 5.3, d: S.D + S.v * .75 + len * i / n, w: i * .3 }); } }
 }
