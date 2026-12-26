@@ -9,7 +9,6 @@
   },
   "devDependencies": {
     "@fontsource/gentium-book-plus": "^5.0.0",
-    "@fontsource/rozha-one": "^5.0.0",
     "esbuild": "^0.25.0",
     "three": "^0.180.0"
   }

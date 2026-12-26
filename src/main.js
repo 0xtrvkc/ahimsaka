@@ -178,7 +178,7 @@ const hide = el => { clearTimeout(timers[el.id]); el.classList.remove('on'); };
 function toast(t, g, bad) { hide($('place')); const e = $('toast'); e.children[0].textContent = t; e.children[1].textContent = g; e.classList.toggle('bad', !!bad); show(e, 2600); }
 function say(t, ms = 3600) { $('say').textContent = t; show($('say'), ms); }
 function place(M) { hide($('toast')); $('place').innerHTML = ''; $('place').append(M.name); const s = document.createElement('small'); s.textContent = M.sub; $('place').append(s); show($('place'), 2800); }
-const touch = matchMedia('(pointer: coarse)').matches;
+const touch = matchMedia('(pointer: coarse)').matches || PHONE; document.body.classList.toggle('touch', touch);
 const LESSONS = ['tall', 'low', 'high', 'shade', 'cut'], TEACH = { metta: ['Space', 'Loving-kindness calms ghosts, animals and flying stones', 'Tap'], cut: ['Space', 'Gold light and a sword: cut it! Red light: dodge it.', 'Tap'], tall: ['← →', 'Too tall to jump. Follow the lotuses.', 'Swipe'], low: ['↑', 'Jump over it', 'Swipe up'], high: ['↓', 'Slide under it', 'Swipe down'], shade: ['Space', 'Cut through Māra’s shade', 'Tap'] };
 const G = { shield: '<svg viewBox="0 0 32 32"><title>Shield</title><circle cx="16" cy="16" r="11.5"/><circle cx="16" cy="16" r="3.5"/></svg>', bow: '<svg viewBox="0 0 32 32"><title>Bow and quiver</title><path d="M9 4c17 3 17 21 0 24M9 4v24M4 16h23M22 12l5 4-5 4"/></svg>', cord: '<svg viewBox="0 0 32 32" style="stroke:#ffc65c"><title>Paritta</title><circle cx="16" cy="13" r="8.5"/><path d="M16 21v7M12 28h8"/></svg>' };
 const GM = { bowl: '<svg viewBox="0 0 32 32"><title>Alms bowl</title><path d="M4 13h24c0 8-5 13-12 13S4 21 4 13zM8 13c0-3 16-3 16 0"/></svg>', robe: '<svg viewBox="0 0 32 32"><title>Robe</title><path d="M11 5l5 4 5-4 5 6-4 3v13H10V14l-4-3zM11 5c1 9 6 13 11 15"/></svg>' };
@@ -192,7 +192,7 @@ function hud() {
   const ch = S.rage > 0 ? S.rage / RAGE : S.charge, cv = Math.round(ch * 100); if (ui.ch !== cv) { ui.ch = cv; $('rage').style.setProperty('--k', cv + '%'); $('rage').classList.toggle('ready', S.charge >= 1); } const m = mult(); if (m > S.lastMult) { pop('×' + m, '#ffc65c', true); audio.power(); } S.lastMult = m;
 }
 // ---------- talk and pops ----------
-function bark(line, force) { if (!line || mode === 'menu' || (!force && S.barkT > 0)) return false; const [w, t] = line, c = $('cap'); c.children[0].textContent = '[' + WHO[w][0].toUpperCase() + ']'; c.children[0].style.color = WHO[w][1]; c.children[1].textContent = t; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); const len = 1500 + t.length * 38; show(c, len); S.barkT = len / 1000 * .85; S.idleT = 5 + rnd() * 4; audio.voice?.(w); return true; }
+function bark(line, force) { if (!line || mode === 'menu' || (!force && S.barkT > 0)) return false; const [w, t] = line, c = $('cap'); c.children[0].textContent = WHO[w][0]; c.children[0].style.color = WHO[w][1]; c.children[1].textContent = t; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); const len = 1500 + t.length * 38; show(c, len); S.barkT = len / 1000 * .85; S.idleT = 5 + rnd() * 4; audio.voice?.(w); return true; }
 function pop(t, color = '#ffc65c', big) { const p = $('pop'); p.textContent = t; p.style.color = color; p.className = ''; void p.offsetWidth; p.className = big ? 'go big' : 'go'; }
 function talkStep(dt) {
   S.barkT -= dt; S.idleT -= dt; S.laneT += dt; if (S.dead || S.fin) return;
@@ -202,7 +202,7 @@ function talkStep(dt) {
 }
 function screen(id) { for (const s of ['menu', 'howto', 'over', 'pause']) $(s).hidden = s !== id; }
 let introI = 0; function introStep() { $('intro').textContent = INTRO[introI]; } introStep(); setInterval(() => { if (mode !== 'menu') return; $('intro').style.opacity = 0; setTimeout(() => { introI = (introI + 1) % INTRO.length; introStep(); $('intro').style.opacity = 1; }, 500); }, 6500);
-function bestLine() { const b = store.get('best'); $('best').textContent = b ? `Best score ${b.score.toLocaleString('en')}. Most fingers ${b.fingers}.${b.lotus ? ` Most lotuses ${b.lotus.toLocaleString('en')}.` : ''}${b.freed ? ` Set free ${b.freed === 1 ? 'once' : b.freed + ' times'}.` : ''}` : ''; }
+function bestLine() { const b = store.get('best'), l = b ? [['Best score', b.score], ['Fingers', b.fingers], ['Lotuses', b.lotus], ['Set free', b.freed]].filter(x => x[1]) : []; $('best').replaceChildren(...l.map(([t, n]) => { const s = document.createElement('span'), v = document.createElement('b'); v.textContent = n.toLocaleString('en'); s.append(v, t); return s; })); }
 
 function toMenu() { mode = 'menu'; clearWorld(); S = fresh(); S.v = 9; dressed(false); hero.root.rotation.y = 0; monk.root.rotation.y = 0; mother.visible = false; hero.beads.count = 30; curMap = null; $('hud').hidden = true; $('veil').style.opacity = 0; document.body.classList.remove('running', 'opening'); hide($('cap')); $('rage').hidden = true; screen('menu'); bestLine(); gearUI(); fillChunks(); setLook(mapAt(0), 1); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); audio.run(false); }
 function dressed(monk) { dress(hero, monk); document.body.classList.toggle('monk', monk); }
@@ -211,7 +211,7 @@ function start() { audio.init(); if (!up) { wanted = true; $('run').textContent 
 const OPEN = 3.4;
 function pause(v) { if (v && (mode === 'run' || mode === 'fin')) { S.was = mode; mode = 'pause'; screen('pause'); if (PHONE && pace.fps) { $('fps').hidden = false; $('fps').textContent = `Speed ${pace.fps} frames a second, sharpness ${Math.round(sharp / 1.75 * 100)}%.` + (slowest.length ? ` Slowest moments: ${slowest.map(([ms, p, w, d]) => `${ms} ms at ${d} m (${p}, ${w})`).join('; ')}.` : ''); } audio.suspend(true); $('resume').focus(); } else if (!v && mode === 'pause') { mode = S.was; screen(null); document.activeElement?.blur(); audio.suspend(false); } }
 function results(title, text, freed) {
-  audio.run(false); $('rage').hidden = true; hide($('cap')); $('hud').hidden = true; document.body.classList.remove('running'); $('overTitle').textContent = title; $('overText').textContent = text; $('oF').textContent = S.fingers; $('oLr').hidden = !S.monk; $('oL').textContent = S.lotus.toLocaleString('en'); $('oD').textContent = Math.floor(S.D).toLocaleString('en') + ' m'; $('oC').textContent = S.best; $('oS').textContent = Math.floor(S.score).toLocaleString('en');
+  audio.run(false); $('rage').hidden = true; hide($('cap')); $('hud').hidden = true; document.body.classList.remove('running'); $('overTitle').textContent = title; $('overText').textContent = text; $('oF').textContent = S.fingers; $('oLr').hidden = !S.monk; $('oL').textContent = S.lotus.toLocaleString('en'); $('oD').innerHTML = Math.floor(S.D).toLocaleString('en') + ' <small>m</small>'; $('oC').textContent = S.best; $('oS').textContent = Math.floor(S.score).toLocaleString('en');
   const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }, nb = S.score > b.score; $('newBest').textContent = nb ? 'New best score' : ''; store.set('best', { score: Math.max(b.score, Math.floor(S.score)), fingers: Math.max(b.fingers, S.fingers), lotus: Math.max(b.lotus || 0, S.lotus), freed: b.freed + (freed ? 1 : 0) }); hide($('toast')); hide($('teach')); hide($('place')); hide($('say')); $('pop').className = ''; screen('over'); mode = 'over'; $('again').focus();
 }
 
@@ -251,7 +251,7 @@ cv.addEventListener('pointermove', e => { if (!tp || tp.done) return; const dx =
 addEventListener('pointerup', () => { if (tp && !tp.done) act('s'); tp = null; }); addEventListener('pointercancel', () => { tp = null; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 function snd() { const o = audio.toggle(); $('snd').textContent = o ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', o); store.set('mute', !o); }
-$('snd').onclick = snd; $('rage').onclick = () => { act('e'); $('rage').blur(); }; if (store.get('mute')) snd();
+$('snd').onclick = snd; $('stop').onclick = () => pause(true); $('rage').onclick = () => { act('e'); $('rage').blur(); }; if (store.get('mute')) snd();
 $('run').onclick = $('again').onclick = start; $('toMenu').onclick = $('quit').onclick = () => { audio.suspend(false); toMenu(); }; $('resume').onclick = () => pause(false); $('how').onclick = () => { screen('howto'); $('howBack').focus(); }; $('howBack').onclick = () => screen('menu');
 
 // ---------- events ----------
@@ -443,7 +443,7 @@ function plan() {
   for (let i = 0; i < 2; i++) { for (const M of [...MAPS, JETAVANA]) for (let v = 0; v < 3; v++) chores.push(() => { const g = makeChunk(M, v); prime(g); (pool['c' + M.id + v] ||= []).push(g); }); for (const id of Object.keys(BEASTS)) chores.push(() => { const o = makeBeast(id); prime(o.root); (pool['e' + id] ||= []).push(o); }); }
 }
 async function boot() {
-  resize(); await opening; toMenu(); await ready(); kan.root.visible = mother.visible = true; await breathe();
+  resize(); await opening; toMenu(); await document.fonts?.load("20px Stone").catch(() => 0); await ready(); kan.root.visible = mother.visible = true; await breathe();
   const seen = new Set(Object.values(world).map(u => u.value).filter(v => v?.isTexture)); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture) seen.add(v); });
   for (const t of seen) { if (t.image) renderer.initTexture(t); await breathe(); }
   await warm(scene); kan.root.visible = mother.visible = false; render(); await breathe();
