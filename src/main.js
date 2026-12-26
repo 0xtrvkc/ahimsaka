@@ -148,12 +148,14 @@ function freeEnt(e) { if (e.patch) free(e.patch, e.cut ? 'cutpatch' : 'patch'); 
 function fillChunks() { while (S.nextChunk < S.D + CHUNK * AHEAD) { const M = mapAt(S.nextChunk + 1), v = Math.floor(((S.nextChunk / CHUNK) % 3 + 3) % 3), key = M.id + v; chunks.push({ d: S.nextChunk + CHUNK / 2, g: take('c' + key, () => makeChunk(M, v)) }); S.nextChunk += CHUNK; } }
 
 const BEASTS = { elephant: 'elephant', bull: 'bull', tiger: 'tiger', horse: 'horse', hound: 'hound' };
+/** Animals low enough to jump over, and how high his feet must be. The bull, the horse and the elephant stand taller than he can jump. */
+const LEAP = { tiger: .85, hound: .85 };
 /** Draws from a list like cards from a shuffled pack: everything turns up, in no fixed order, and never the same thing twice running. */
 const packs = {}; function deal(key, list) { const p = packs[key] ||= { left: [], last: null }; if (!p.left.length) { p.left = list.slice(); for (let i = p.left.length; --i > 0;) { const j = Math.floor(rnd() * (i + 1)); [p.left[i], p.left[j]] = [p.left[j], p.left[i]]; } if (list.length > 1 && p.left.at(-1) === p.last) p.left.unshift(p.left.pop()); } return p.last = p.left.pop(); }
 const choose = (M, kind) => deal(M.id + kind, M[kind]), shapeOf = id => deal(id, Array.from({ length: SHAPES[id] }, (_, i) => i));
 function spawn(id, lane, d, shape) {
   const mover = !!BEASTS[id], v = mover ? '' : shape ?? shapeOf(id), key = 'e' + id + v, cut = S.monk ? mover || id === 'shade' || id === 'stones' : BREAKABLE.has(id), o = take(key, () => mover ? makeBeast(id) : obstacleMesh(id, v)), patch = take(cut ? 'cutpatch' : 'patch', () => new THREE.Mesh(dangerGeo, cut ? cutMat : dangerMat));
-  const e = { key, cut, id, mover, kind: mover ? 'tall' : KIND[id], lane, d, o, patch, depth: mover ? 1.1 : id === 'oxcart' ? .95 : .5 }; const r = o.root || o; r.position.x = lane * LANE; r.rotation.set(0, 0, 0); r.scale.setScalar(1); ents.push(e); if (id === 'stones') crowdFor(e); return e;
+  const e = { key, cut, id, mover, kind: mover ? LEAP[id] ? 'low' : 'tall' : KIND[id], over: LEAP[id] || .55, lane, d, o, patch, depth: mover ? 1.1 : id === 'oxcart' ? .95 : .5 }; const r = o.root || o; r.position.x = lane * LANE; r.rotation.set(0, 0, 0); r.scale.setScalar(1); ents.push(e); if (id === 'stones') crowdFor(e); return e;
 }
 // ---------- the people who throw things at the monk ----------
 let throwers = []; const THROW = .85, WIND = .75, AHEAD_OF = 3, hand = new THREE.Vector3();
@@ -378,7 +380,7 @@ function step(dt) {
     const e = ents[i], r = e.o.root || e.o; if (e.mover) { if (e.d - S.D < 52 && !S.dead) { if (!e.run) { e.run = true; } if (e.calm) { e.out = (e.out || 0) + dt; } else e.d -= 8 * dt * slow; e.t = (e.t || 0) + dt * (e.calm ? 7 : 11) * slow; } poseBeast(e.o, e.t || 0); }
     if (e.calm) { r.rotation.y = damp(r.rotation.y, e.calm * 1.5, 7, dt); r.position.x += e.calm * dt * Math.min(9, e.out * 22); }
     e.z = S.D - e.d; r.position.z = e.z; r.position.y = e.id === 'shade' ? .12 + Math.sin(time * 3 + e.d) * .1 : 0; if (e.id === 'stones') volleyStep(e, r); e.patch.position.set(e.lane * LANE, .03, e.z);
-    if (e.cut && !e.gone && !menu && !S.dead && !fin && e.z < -1 && e.z > -34 && marks < cutMarks.length) { if (e.calm) continue; const m = cutMarks[marks++], pic = S.monk ? calmPic : cutPic, hot = S.monk ? e.z > -CALM() - 2 : e.z > -REACH() - 2 && S.lane === e.lane; if (m.material.map !== pic) m.material.map = pic; const k = clamp((34 + e.z) / 6, 0, 1); m.visible = true; m.position.set(e.lane * LANE, (e.kind === 'low' ? 1.75 : e.id === 'stones' ? 2.95 : e.id === 'elephant' ? 3.5 : e.kind === 'high' ? 1.95 : e.id === 'shade' ? 2.95 : 2.75) + Math.sin(time * 5 + e.d) * .05, e.z + .6); m.material.opacity = k; m.scale.setScalar((hot ? .86 + Math.sin(time * 22) * .1 : .66) * (.7 + k * .3)); }
+    if (e.cut && !e.gone && !menu && !S.dead && !fin && e.z < -1 && e.z > -34 && marks < cutMarks.length) { if (e.calm) continue; const m = cutMarks[marks++], pic = S.monk ? calmPic : cutPic, hot = S.monk ? e.z > -CALM() - 2 : e.z > -REACH() - 2 && S.lane === e.lane; if (m.material.map !== pic) m.material.map = pic; const k = clamp((34 + e.z) / 6, 0, 1); m.visible = true; m.position.set(e.lane * LANE, (e.kind === 'low' && !e.mover ? 1.75 : e.id === 'stones' ? 2.95 : e.id === 'elephant' ? 3.5 : e.kind === 'high' ? 1.95 : e.id === 'shade' ? 2.95 : 2.75) + Math.sin(time * 5 + e.d) * .05, e.z + .6); m.material.opacity = k; m.scale.setScalar((hot ? .86 + Math.sin(time * 22) * .1 : .66) * (.7 + k * .3)); }
     if (e.gone || e.z > 4.4) { freeEnt(e); ents.splice(i, 1); continue; }
     if (menu || S.dead || (fin && fin.stage >= 4)) continue; if (S.rage > 0 && e.z < 1 && e.z > -7 - S.v * .1) { if (e.calm) continue; if (S.monk && (e.mover || e.id === 'stones')) { soothe(e); continue; } smash(e); S.monk ? audio.calm() : audio.smash(); S.score += 50 * mult(); continue; }
     if (e.calm) continue; if (S.monk && S.slashHit > 0 && e.cut && e.z < 1 && e.z > -CALM()) { soothe(e); continue; }
@@ -388,7 +390,7 @@ function step(dt) {
       if (!e.mover && !e.clang && e.z > -4.2) { e.clang = true; audio.clang(); burst(S.x + .3, 1.3, Math.max(e.z + .6, -2.4), 16, 0xfff0b0, 6, .8); if (!calm) shake = Math.max(shake, .14); pop('Too hard to cut', '#ff8a70'); } }
     if (near && Math.abs(e.z) < e.depth + .32) {
       if (ride) { smash(e); audio.smash(); S.score += 50; continue; } if (fly) continue;
-      const hit = e.kind === 'low' ? S.y < .55 : e.kind === 'high' ? S.slide <= 0 : true; if (hit && !e.hit) { if (S.inv <= 0) e.hit = true; hurt(e); }
+      const hit = e.kind === 'low' ? S.y < e.over : e.kind === 'high' ? S.slide <= 0 : true; if (hit && !e.hit) { if (S.inv <= 0) e.hit = true; hurt(e); }
     }
   }
   for (let k = marks; k < cutMarks.length; k++) cutMarks[k].visible = false; S.rows = S.rows.filter(r => r.d > S.D - 4);
