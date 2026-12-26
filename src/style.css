@@ -93,3 +93,4 @@ body:has(#tale:not(.out))>:is(.screen,#snd){visibility:hidden}
 .monk #fingers{color:#fff3cf}.monk #threadFill{background:linear-gradient(90deg,#ffd98a,#fff)!important}.monk #rage{background:radial-gradient(circle,#1c1f4a 56%,transparent 57%),conic-gradient(#ffd98a var(--k),rgba(14,16,44,.8) 0)}.monk #rage.ready{animation-name:truth}@keyframes truth{to{transform:scale(1.13);box-shadow:0 0 26px #ffd98a}}#howto{overflow-y:auto}
 
 .monk #garland .thread{display:none}
+#logo{display:block;width:min(22vh,170px);aspect-ratio:1;margin:0 auto -6px;background:url(logo/mark.svg) center/contain no-repeat}@media (max-height:480px){#logo{display:none}}

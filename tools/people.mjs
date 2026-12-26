@@ -1,7 +1,7 @@
 // Builds everyone in the game. Usage: node tools/people.mjs <folder with the downloads> <output file>
 import { Human, BONES, BI, toMesh, simplify, qaxis, qmul, qfrom, add, sub, mul, norm, len } from './body.mjs';
 const turn = (q, v) => { const c = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], t = mul(c(q, v), 2); return add(add(v, mul(t, q[3])), c(q, t)); };
-import { skinField, drape, borrow } from './cloth.mjs'; import { loadMoves, retarget } from './moves.mjs'; import { Pack, shade, under } from './pack.mjs';
+import { skinField, drape, borrow } from './cloth.mjs'; import { loadMoves, retarget } from './moves.mjs'; import { Pack, shade, under } from './pack.mjs'; import { MOVES } from './clips.mjs';
 const [, , DL, OUT] = process.argv, P = new Pack(), lib = loadMoves(DL + '/ual/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'), HAIR = DL + '/mhsys/hair', BEARD = DL + '/mhbody/clothes'; P.head.bones = BONES;
 const bodyFaces = H => H.faces.filter(f => f.g === 'body'), ids = fs => [...new Set(fs.flatMap(f => f.v))];
 const spline = (pts, n) => Array.from({ length: n }, (_, i) => { const t = i / n * pts.length, a = Math.floor(t), f = t - a, g = k => pts[(a + k + pts.length) % pts.length], [p, q, r, s] = [g(-1), g(0), g(1), g(2)]; return [0, 1, 2].map(k => .5 * (2 * q[k] + (r[k] - p[k]) * f + (2 * p[k] - 5 * q[k] + 4 * r[k] - s[k]) * f * f + (3 * q[k] - p[k] - 3 * r[k] + s[k]) * f ** 3)); });
@@ -46,8 +46,9 @@ function ahimsaka() {
   shade([skinM, cm, hm], [skinM, cm]); seal('ahimsaka.skin', skinM); seal('ahimsaka.cloth', cm); seal('ahimsaka.hair', hm); seal('ahimsaka.eyes', em);
   // the cord of fingers lies on his skin; the robe he puts on at the end is draped with his arms down, then carried back to his resting pose
   const n0 = H.heads[BI.neck], z0 = H.heads[BI.spine2][2]; P.head.garland = spline([[0, n0[1] - .4, z0 + .24], [.1, n0[1] - .28, z0 + .22], [.125, n0[1] - .08, z0 + .16], [.095, n0[1] + .035, z0 - .01], [.05, n0[1] + .02, z0 - .13], [-.05, n0[1] + .02, z0 - .13], [-.095, n0[1] + .035, z0 - .01], [-.125, n0[1] - .08, z0 + .16], [-.1, n0[1] - .28, z0 + .22]], 60).map(p => onto(field, p, .026));
+  // before the robe is draped: draping moves his arms, and the recordings must be measured from his resting pose
+  for (const [clip, o] of MOVES.ahimsaka) P.move('ahimsaka', retarget(lib, H, clip, o));
   const heads0 = H.heads.slice(); H.pose(rest); const rb = robed('_', H, { hem: .34, under: .16 }), wrap = join([rb.rm, undefined, [1, 0, 0]], [rb.edge, undefined, [1, 0, 0]], [rb.um, undefined, [0, 1, 0]]); delete P.head.sk._; shade([wrap], [wrap]); unpose(wrap, heads0, H.heads, rest); seal('ahimsaka.robe', wrap);
-  const mv = (n, o) => P.move('ahimsaka', retarget(lib, H, n, o)); mv('Sprint_Loop', { as: 'run', loop: 1, fps: 30, still: 1 }); mv('Jump_Start', { as: 'leap', fps: 20, still: 1 }); mv('Jump_Loop', { as: 'air', loop: 1, fps: 8, still: 1 }); mv('Jump_Land', { as: 'land', fps: 20, still: 1 }); mv('Sword_Attack', { as: 'slash', fps: 24, still: 1 }); mv('Idle_Loop', { as: 'idle', loop: 1, fps: 8, still: 1 }); mv('Fixing_Kneeling', { as: 'kneel', loop: 1, fps: 8, still: 1 }); mv('Death01', { as: 'fall', fps: 20 }); mv('Sitting_Idle_Loop', { as: 'ride', loop: 1, fps: 8, still: 1 }); mv('Roll', { as: 'roll', fps: 24, still: 1 }); mv('Hit_Chest', { as: 'hurt', fps: 20, still: 1 }); mv('Swim_Fwd_Loop', { as: 'fly', loop: 1, fps: 12, still: 1 }); mv('Walk_Loop', { as: 'walk', loop: 1, fps: 20, still: 1 });
 }
 function robe(H, { hem, width = 2.35, nu = 150, nv = 58, steps = 900, rise = .14 }) {
   const bf = bodyFaces(H), field = skinField(H.v, bf, .015), h = H.heads, sh = h[BI.uarmL], ar = h[BI.uarmR], nk = h[BI.neck], z = h[BI.spine2][2];

@@ -1,6 +1,6 @@
 // Bundles everything into one file, Ahimsaka.html, that opens with a double-click.
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 
@@ -19,12 +19,13 @@ const worker = { name: 'worker', setup(b) {
 } };
 async function bundle() {
   const js = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', write: false, target: 'es2022', plugins: [gz, worker], loader: { '.webp': 'dataurl' } });
-  const css = await build({ entryPoints: ['src/style.css'], bundle: true, minify: true, write: false, loader: { '.woff2': 'dataurl', '.woff': 'empty' } });
+  const css = await build({ entryPoints: ['src/style.css'], bundle: true, minify: true, write: false, loader: { '.svg': 'dataurl', '.woff2': 'dataurl', '.woff': 'empty' } });
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   // the opening story comes first and complete in words; its pictures follow one by one, then the game
   const pics = ['night', 'sword', 'school', 'others', 'student', 'dusk', 'teacher', 'pupil', 'forest', 'killer', 'road', 'monk', 'runner'].map(n => `<style>.p-${n}{background-image:url(data:image/webp;base64,${readFileSync(`src/story/${n}.webp`).toString('base64')})}</style>`).join('\n');
   const html = readFileSync('src/index.html', 'utf8')
     .replace('<!--TALE-->', () => readFileSync('src/tale.html', 'utf8') + pics)
+    .replace('<!--ICONS-->', () => `<link rel="icon" href="data:image/svg+xml;base64,${readFileSync('src/logo/icon.svg').toString('base64')}">`)
     .replace('<!--CSS-->', () => `<style>${css.outputFiles[0].text}</style>`)
     .replace('<!--JS-->', () => `<script type="module">${code}</script>`);
   writeFileSync(OUT, html);
@@ -33,7 +34,11 @@ async function bundle() {
 const html = await bundle();
 console.log(`${OUT}: ${(html.length / 1024).toFixed(0)} KB`);
 // for web hosts: the same page as the site's front page
-if (process.argv.includes('--site')) { mkdirSync('public', { recursive: true }); writeFileSync('public/index.html', html); }
+if (process.argv.includes('--site')) {
+  mkdirSync('public', { recursive: true }); writeFileSync('public/index.html', html.replace('<link rel="icon"', () => '<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="icon"'));
+  for (const n of [180, 192, 512]) copyFileSync(`src/logo/icon-${n}.png`, `public/icon-${n}.png`); // what a phone shows on its home screen
+  writeFileSync('public/manifest.webmanifest', JSON.stringify({ name: 'Ahimsaka', short_name: 'Ahimsaka', id: '/', start_url: '/', scope: '/', display: 'fullscreen', orientation: 'any', background_color: '#1a0f0a', theme_color: '#1a0f0a', icons: [192, 512].map(n => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) }, null, 1));
+}
 if (process.argv.includes('--serve')) {
   createServer(async (q, r) => {
     try { const h = (await bundle()) + (q.url.includes("bot") ? `<script>${readFileSync("test/bot.js", "utf8")}</script>` : ""); r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); r.end(h); }

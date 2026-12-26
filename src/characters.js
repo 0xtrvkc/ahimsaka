@@ -100,10 +100,10 @@ export function poseAhimsaka(P, st, dt) {
   if (P.now !== name) { if (P.now) { A.list.forEach((b, i) => P.from[i].copy(b.quaternion)); P.fromP.copy(A.list[0].position).sub(A.hip); P.fade = 0; } P.now = name; P.side = Math.sin(st.phase) > 0; }
   if (name === 'leap') { // a runner's leap: the stride opens wide in the air, then gathers for the ground
     const k = THREE.MathUtils.clamp((9.8 - st.vy) / 19.6, 0, 1); A.read('run', (P.side ? .5 : 0) * M.run.dur + (.18 + k * .2) * M.run.dur); over(P, 'air', k * M.air.dur * .5, ARMS, .45); bend(P, 'spine1', _x, .1 + k * .12); A.p.y += .04;
-  } else A.read(name, t); if (name === 'run' || name === 'leap') runArms(P, name === 'run' ? 1 : .7);
+  } else A.read(name, t);
   if (st.ride) { A.p.y += .98; A.p.z -= .27; for (const s of ['L', 'R']) { bend(P, 'thigh' + s, _z, s === 'L' ? .5 : -.5); } rideArms(P, st.phase * 2); }
   if (st.slash > 0 && !st.dead) { const u = 1 - st.slash; over(P, 'slash', (.2 + u * .42) * M.slash.dur, UPPER, Math.min(1, u * 9 + .3) * Math.min(1, st.slash * 5)); }
-  if (name === 'idle') { P.pray = THREE.MathUtils.damp(P.pray || 0, st.pray ? 1 : 0, 3, dt); restArms(P, 1); if (P.pray > .01) prayArms(P, P.pray); } else if (name === 'kneel') { P.pray = 1; prayArms(P, 1, 1); } else P.pray = 0;
+  if (name === 'idle') { P.pray = THREE.MathUtils.damp(P.pray || 0, st.pray ? 1 : 0, 3, dt); if (P.pray > .01) prayArms(P, P.pray); } else if (name === 'kneel') { P.pray = 1; prayArms(P, 1, 1); } else P.pray = 0;
   if (st.metta > 0 && !st.dead && !st.slide) calmArms(P, Math.min(1, st.metta * 3) * Math.min(1, (1 - st.metta) * 12 + .2));
   P.fade = Math.min(1, P.fade + dt / (st.slide || st.air ? .09 : .16)); const f = P.fade * P.fade * (3 - 2 * P.fade); if (f < 1) { A.q.forEach((q, i) => q.slerpQuaternions(P.from[i], _q.copy(q), f)); A.p.lerpVectors(P.fromP, P.p2.copy(A.p), f); } A.toward(1);
   P.body.rotation.z = THREE.MathUtils.damp(P.body.rotation.z, st.lean || 0, 14, dt); if (P.robe.visible === P.cloth.visible) P.cloth.visible = !P.robe.visible;

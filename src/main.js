@@ -126,7 +126,7 @@ function fresh() {
 const BACK = [JETAVANA, ...['savatthi', 'kosala', 'taxila', 'jalini'].map(id => MAPS.find(M => M.id === id))];
 const mapAt = d => S?.fin && d >= S.fin.mapFrom ? JETAVANA : S?.monk && d >= S.monk ? BACK[Math.floor((d - S.monk) / MAPLEN) % BACK.length] : MAPS[Math.floor(Math.max(0, d) / MAPLEN) % MAPS.length];
 
-function clearWorld() { for (const c of chunks) free(c.g, 'c' + c.g.userData.key); for (const e of ents) freeEnt(e); for (const p of powers) scene.remove(p.o); chunks = []; ents = []; fingers = []; jewels = []; lotuses = []; powers = []; }
+function clearWorld() { for (const c of chunks) free(c.g, 'c' + c.g.userData.key); for (const e of ents) freeEnt(e); for (const p of powers) free(p.o, 'p' + p.id); chunks = []; ents = []; fingers = []; jewels = []; lotuses = []; powers = []; }
 function take(key, make) { const l = pool[key]; const o = l?.length ? l.pop() : make(); scene.add(o.root || o); return o; }
 function free(o, key) { scene.remove(o.root || o); (pool[key] ||= []).push(o); }
 function freeEnt(e) { if (e.patch) free(e.patch, e.cut ? 'cutpatch' : 'patch'); free(e.o, e.key); }
@@ -168,7 +168,7 @@ function addRow() {
   lay(lure[0], d, lure[1]); if (rnd() < .3 && lure[1] === 'line') lay(lure[0], d + gap * .5, 'line');
   S.rows.push(row);
   if (S.hind?.id === 'desire') for (const l of lanes) if (l !== lure[0] && rnd() < .7) jewels.push({ x: l * LANE, d: d + gap * .5 });
-  if (S.row >= S.nextPower) { S.nextPower = S.row + 7 + Math.floor(rnd() * 4); const ids = Object.keys(POWERS).filter(p => (!S.monk || (p !== 'tanha' && p !== 'kanthaka')) && (p !== 'jivaka' || S.gear < 2) && (p !== 'paritta' || !S.paritta)), id = S.gear < 2 && rnd() < .3 ? 'jivaka' : pick(ids); const o = powerMesh(id); scene.add(o); powers.push({ id, o, d: d + gap * .5, x: pick(lanes) * LANE }); }
+  if (S.row >= S.nextPower) { S.nextPower = S.row + 7 + Math.floor(rnd() * 4); const ids = Object.keys(POWERS).filter(p => (!S.monk || (p !== 'tanha' && p !== 'kanthaka')) && (p !== 'jivaka' || S.gear < 2) && (p !== 'paritta' || !S.paritta)), id = S.gear < 2 && rnd() < .3 ? 'jivaka' : pick(ids); const o = take('p' + id, () => powerMesh(id)); powers.push({ id, o, d: d + gap * .5, x: pick(lanes) * LANE }); }
   S.nextRow += gap;
 }
 
@@ -209,7 +209,7 @@ function dressed(monk) { dress(hero, monk); document.body.classList.toggle('monk
 let up = false, wanted = false;
 function start() { audio.init(); if (!up) { wanted = true; $('run').textContent = 'Loading…'; return; } clearWorld(); S = fresh(); mode = 'run'; dressed(false); hero.root.rotation.set(0, 0, 0); monk.root.rotation.y = 0; mother.visible = false; curMap = null; $('veil').style.opacity = 0; $('hud').hidden = false; document.body.classList.add('running'); screen(null); document.activeElement?.blur(); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); gearUI(); fillChunks(); setLook(mapAt(0), 1); audio.run(true); for (const c of crows) c.t = 9; S.seed = Math.floor(rnd() * 5); $('rage').hidden = false; ui.ch = -1; if (!calm && !window.__manual) { S.open = OPEN; document.body.classList.add('opening'); } hide($('cap')); S.barkT = 0; bark(pick(OPENING), true); }
 const OPEN = 3.4;
-function pause(v) { if (v && (mode === 'run' || mode === 'fin')) { S.was = mode; mode = 'pause'; screen('pause'); if (PHONE && pace.fps) { $('fps').hidden = false; $('fps').textContent = `Speed ${pace.fps} frames a second, sharpness ${Math.round(sharp / 1.75 * 100)}%`; } audio.suspend(true); $('resume').focus(); } else if (!v && mode === 'pause') { mode = S.was; screen(null); document.activeElement?.blur(); audio.suspend(false); } }
+function pause(v) { if (v && (mode === 'run' || mode === 'fin')) { S.was = mode; mode = 'pause'; screen('pause'); if (PHONE && pace.fps) { $('fps').hidden = false; $('fps').textContent = `Speed ${pace.fps} frames a second, sharpness ${Math.round(sharp / 1.75 * 100)}%.` + (slowest.length ? ` Slowest moments: ${slowest.map(([ms, p, w, d]) => `${ms} ms at ${d} m (${p}, ${w})`).join('; ')}.` : ''); } audio.suspend(true); $('resume').focus(); } else if (!v && mode === 'pause') { mode = S.was; screen(null); document.activeElement?.blur(); audio.suspend(false); } }
 function results(title, text, freed) {
   audio.run(false); $('rage').hidden = true; hide($('cap')); $('hud').hidden = true; document.body.classList.remove('running'); $('overTitle').textContent = title; $('overText').textContent = text; $('oF').textContent = S.fingers; $('oLr').hidden = !S.monk; $('oL').textContent = S.lotus.toLocaleString('en'); $('oD').textContent = Math.floor(S.D).toLocaleString('en') + ' m'; $('oC').textContent = S.best; $('oS').textContent = Math.floor(S.score).toLocaleString('en');
   const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }, nb = S.score > b.score; $('newBest').textContent = nb ? 'New best score' : ''; store.set('best', { score: Math.max(b.score, Math.floor(S.score)), fingers: Math.max(b.fingers, S.fingers), lotus: Math.max(b.lotus || 0, S.lotus), freed: b.freed + (freed ? 1 : 0) }); hide($('toast')); hide($('teach')); hide($('place')); hide($('say')); $('pop').className = ''; screen('over'); mode = 'over'; $('again').focus();
@@ -258,7 +258,7 @@ $('run').onclick = $('again').onclick = start; $('toMenu').onclick = $('quit').o
 function hurt(e) {
   if (S.inv > 0 || S.dead || S.fin) return;
   if (S.paritta) { S.paritta = false; S.inv = 1.3; gearUI(); audio.power(); burst(S.x, 1.2, 0, 26, 0xffe6a0, 5); smash(e); toast('Paritta', 'The chant held.'); return; }
-  shake = calm ? 0 : .6; audio.hit(); S.chain = 0; S.gear--; if (S.monk) return bear(e); $('veil').className = ''; void $('veil').offsetWidth; $('veil').className = 'hit';
+  shake = calm ? 0 : .6; audio.hit(); note('a hit'); S.chain = 0; S.gear--; if (S.monk) return bear(e); $('veil').className = ''; void $('veil').offsetWidth; $('veil').className = 'hit';
   if (S.gear < 0) { S.dead = { id: e.id, t: 0 }; S.slide = 0; audio.gong(); shatter(S.x, 1, -.6, SHARDS[e.id] || [0xc98a4a], 34, 7); fling(hero.sword); burst(S.x, 1.4, 0, 40, 0xb00010, 5, 1.2); return; }
   fling(S.gear === 1 ? hero.shield : hero.quiver); gearUI(); S.inv = 1.7; S.v *= .72; const lost = Math.min(10, S.fingers); S.fingers -= lost; burst(S.x, 1.5, -.2, 26, 0xb00010, 4.5, 1); if (lost) flock(Math.min(6, 2 + Math.ceil(lost / 2))); S.barkT = 0; bark(S.gear === 1 ? HURTTALK[0] : rnd() < .5 ? HURTTALK[1] : pick(HURTTALK.slice(2)), true);
   toast(HIT_LINES[1 - S.gear], lost ? `Crows carry off ${lost} finger${lost > 1 ? 's' : ''}.` : 'One more hit like that and he is in trouble.', true); if (!e.mover) smash(e);
@@ -275,8 +275,8 @@ function soothe(e) {
   const x = e.lane * LANE, p = 50 * mult(); S.score += p; pop('+' + p, '#ffe9b0'); audio.calm(); petals(x, 1.4, e.z, 27); learned('metta'); if (rnd() < .35) bark(pick(MONK.metta));
   if (e.mover) { e.calm = e.lane || pick([-1, 1]); e.patch.visible = false; } else e.gone = true;
 }
-function smash(e) { if (e.gone) return; if (S.monk) { e.gone = true; petals(e.lane * LANE, 1.2, e.z, 30); if (!e.cut) shatter(e.lane * LANE, 1, e.z, SHARDS[e.id] || [0xc98a4a], 8, 4); return; } e.gone = true; const c = SHARDS[e.id] || [0xb00010, 0x5b3420, 0xffb81f]; shatter(e.lane * LANE, 1, e.z, c, 30, 6.5); burst(e.lane * LANE, 1, e.z, 14, c[0], 5, 1.2); if (!calm) shake = Math.max(shake, .22); if (rnd() < .3) bark(pick(SMASHTALK)); }
-function gainPower(id) {
+function smash(e) { if (e.gone) return; note('breaking things'); if (S.monk) { e.gone = true; petals(e.lane * LANE, 1.2, e.z, 30); if (!e.cut) shatter(e.lane * LANE, 1, e.z, SHARDS[e.id] || [0xc98a4a], 8, 4); return; } e.gone = true; const c = SHARDS[e.id] || [0xb00010, 0x5b3420, 0xffb81f]; shatter(e.lane * LANE, 1, e.z, c, 30, 6.5); burst(e.lane * LANE, 1, e.z, 14, c[0], 5, 1.2); if (!calm) shake = Math.max(shake, .22); if (rnd() < .3) bark(pick(SMASHTALK)); }
+function gainPower(id) { note('power-up');
   const p = POWERS[id]; toast(p.name, S.monk ? p.gloss.replace('Fingers', 'Lotuses').replace('your gear', 'your bowl and robe') : p.gloss); S.barkT = 0; bark(S.monk && MONK.powers[id] || POWERTALK[id]); audio.power(); burst(S.x, 1.2, 0, 22, p.color, 4); S.score += 100;
   if (id === 'paritta') { S.paritta = true; gearUI(); } else if (id === 'jivaka') { S.gear = 2; gearUI(); } else S.power[id] = p.time;
   if (id === 'iddhi') { const n = 42, len = S.v * (p.time - 1.2); let l = S.lane; for (let i = 0; i < n; i++) { if (i % 7 === 6) l = clamp(l + pick([-1, 1]), -1, 1); fingers.push({ x: l * LANE, y: 5.3, d: S.D + S.v * .75 + len * i / n, w: i * .3 }); } }
@@ -331,7 +331,7 @@ function step(dt) {
   S.slide = Math.max(0, S.slide - dt); const air = S.y > .05;
   // world
   fillChunks(); for (let i = chunks.length; i--;) { const c = chunks[i]; c.g.position.z = S.D - c.d; if (c.g.position.z > CHUNK / 2 + 12) { free(c.g, 'c' + c.g.userData.key); chunks.splice(i, 1); } }
-  const M = mapAt(S.D + 12); if (M !== curMap) { curMap = M; audio.theme(M.root, M.mood); if (!menu) { const R = S; if (S.open > 0) setTimeout(() => { if (mode === 'run' && S === R) place(M); }, OPEN * 1000); else place(M); S.idleT = 3.2; } } setLook(M, 1 - Math.exp(-dt * 1.3)); applyLook(dt);
+  const M = mapAt(S.D + 12); if (M !== curMap) { curMap = M; note('new place'); audio.theme(M.root, M.mood); if (!menu) { const R = S; if (S.open > 0) setTimeout(() => { if (mode === 'run' && S === R) place(M); }, OPEN * 1000); else place(M); S.idleT = 3.2; } } setLook(M, 1 - Math.exp(-dt * 1.3)); applyLook(dt);
   if (mode === 'run') { while (S.nextRow < S.D + 135) addRow();
     if (!S.hind && S.D > S.nextHind) { S.hind = pick(HINDRANCES); S.hindT = 9; S.barkT = 0; setTimeout(() => S.hind && bark(HINDTALK[S.hind.id], true), 900); toast('Māra sends ' + S.hind.name, S.hind.gloss, true); audio.mara(); } else if (S.hind) { S.hindT -= dt; if (S.hindT <= 0) { S.hind = null; S.nextHind = S.D + 520 + rnd() * 250; S.score += 250; toast('“Māra, I see you.”', 'The hindrance passes.'); } }
     talkStep(dt);
@@ -365,7 +365,7 @@ function step(dt) {
     if (f.gone || z > 4) { fingers.splice(i, 1); continue; } if (n < FN && nf < FN && z > -130) { dummy.position.set(f.x, f.y + Math.sin(time * 4 + f.w) * .06, z); dummy.rotation.set(.75, Math.sin(time * 2.2 + f.w) * .4, .22 + Math.sin(time * 3.1 + f.w) * .14); dummy.scale.setScalar(1.32); dummy.updateMatrix(); if (S.monk) { dummy.rotation.set(.62, time * 1.6 + f.w, 0, 'XYZ'); dummy.scale.setScalar(1.25); dummy.updateMatrix(); bloomMesh.setMatrixAt(nb++, dummy.matrix); if (nb >= FN) break; } else z > -15 ? fingerMesh.setMatrixAt(n++, dummy.matrix) : fingerFar.setMatrixAt(nf++, dummy.matrix); }
   } bloomMesh.count = nb; if (nb) bloomMesh.instanceMatrix.needsUpdate = true; fingerMesh.count = n; fingerFar.count = nf; fingerMesh.instanceMatrix.needsUpdate = fingerFar.instanceMatrix.needsUpdate = true; n = 0;
   for (let i = jewels.length; i--;) { const j = jewels[i], z = S.D - j.d; if (!S.dead && Math.abs(z) < .8 && Math.abs(j.x - S.x) < .9 && S.y < 1.2) { j.gone = true; if (!ride && !fly) { S.chain = 0; S.score = Math.max(0, S.score - 200); audio.mara(); burst(S.x, 1, 0, 14, 0xff3a6a, 4); toast('Craving bites', 'Your chain is broken.', true); } } if (j.gone || z > 7) { jewels.splice(i, 1); continue; } if (n < 60) { dummy.position.set(j.x, .95 + Math.sin(time * 3 + j.d) * .1, z); dummy.rotation.set(0, time * 2, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); jewelMesh.setMatrixAt(n++, dummy.matrix); } } jewelMesh.count = n; jewelMesh.instanceMatrix.needsUpdate = true;
-  for (let i = powers.length; i--;) { const p = powers[i], z = S.D - p.d; p.o.position.set(p.x, 1.15 + Math.sin(time * 3) * .12, z); p.o.children[0].rotation.y = time * 2.2; if (!S.dead && Math.abs(z) < .9 && Math.abs(p.x - S.x) < 1.1 && S.y < 2) { p.gone = true; gainPower(p.id); } if (p.gone || z > 3.4) { scene.remove(p.o); p.o.children[1].material.dispose(); p.o.children[0].geometry.dispose(); powers.splice(i, 1); } }
+  for (let i = powers.length; i--;) { const p = powers[i], z = S.D - p.d; p.o.position.set(p.x, 1.15 + Math.sin(time * 3) * .12, z); p.o.children[0].rotation.y = time * 2.2; if (!S.dead && Math.abs(z) < .9 && Math.abs(p.x - S.x) < 1.1 && S.y < 2) { p.gone = true; gainPower(p.id); } if (p.gone || z > 3.4) { free(p.o, 'p' + p.id); powers.splice(i, 1); } }
   // the monk. He walks; the distance never closes.
   let gapT = menu ? 15 : clamp(22 - S.fingers / GOAL * 5 - (ride ? 3 : 0), 14, 22); if (S.monk) gapT = 15.5 - Math.min(1, S.lotus / GOAL) * 3; if (fin) gapT = fin.stage >= 5 ? 4.6 : fin.stage >= 4 ? lerp(14, 6, S.still / 5) : 14; if (S.dead) gapT = 24;
   S.gap = damp(S.gap, gapT, fin ? 1.1 : .8, dt); const bd = S.D + S.gap, nr = S.rows.find(r => r.d > bd - 1.6); if (nr) { S.bt = nr.safe * LANE; } else if (fin || menu) S.bt = 0;
@@ -405,34 +405,52 @@ function cameraStep(dt) {
 let slowT = 0, frames = 0;
 // On a phone the picture gets a little softer before the game ever gets slower, and sharper again when there is room.
 // Low Power Mode holds every page at 30 frames a second however little it draws, so if softening does not help, sharpness comes back.
-const pace = { n: 0, sum: 0, low: 0, good: 0, fps: 0, top: 1.75, up: 0 };
+const pace = { all: [], low: 0, bad: 0, fps: 0 };
 function phonePace(raw) {
-  if (raw > .2) return; pace.sum += raw; if (++pace.n < 45) return; const avg = pace.sum / pace.n * 1000; pace.n = pace.sum = 0; pace.fps = Math.round(1000 / avg); const old = sharp;
-  if (pace.low === 1 && avg > 31 && avg < 35.5) { sharp = 1.5; pace.good = 0; if (old !== sharp) resize(); return; }
-  if (pace.low === 1 && avg >= 35.5) pace.low = 2; // it really is slow, so stay soft
-  if (avg > 18.4) { pace.good = 0; if (sharp <= 1.01) { if (avg > 31 && avg < 35.5 && !pace.low) pace.low = 1; } else { if (pace.up) { pace.top = sharp -= .1; pace.up = 0; } else sharp = Math.max(1, sharp - .15); } }
-  else { if (pace.low === 1) pace.low = 0; if (++pace.good > 4) pace.up = 0; if (pace.good >= 12 && sharp < pace.top - .01) { sharp = Math.min(pace.top, sharp + .1); pace.good = 0; pace.up = 1; } }
-  if (sharp !== old) resize();
+  if (raw > .2) return; pace.all.push(raw); if (pace.all.length < 60) return; const l = pace.all.sort((a, b) => a - b), avg = l[30] * 1000, late = l[48] * 1000; pace.all = []; pace.fps = Math.round(1000 / avg); const old = sharp;
+  // changing sharpness is itself a small stutter, so one bad moment is not enough and it never goes back and forth in a run
+  if (pace.low === 1 && avg > 31 && avg < 35.5) { sharp = 1.5; pace.low = 3; } // held at 30 by Low Power Mode: softness did not help
+  else if (late > 19.5 && pace.low !== 3) { if (++pace.bad >= 3) { pace.bad = 0; if (sharp > 1.26) sharp -= .25; else if (sharp > 1.01) sharp = 1; else if (!pace.low) pace.low = 1; } } else pace.bad = 0;
+  if (sharp !== old) { note('sharpness'); resize(); }
 }
+/** Remembers the slowest moments of a run and what was going on, for the pause screen. */
+const slowest = []; let lastNote = ['', 0]; const note = t => { lastNote = [t, performance.now()]; };
+function watch(raw) { if (raw < .034 || raw > 1.5) return; const what = performance.now() - lastNote[1] < 400 ? lastNote[0] : 'running'; slowest.push([Math.round(raw * 1000), curMap?.name || '', what, Math.floor(S.D)]); slowest.sort((a, b) => b[0] - a[0]); slowest.length = Math.min(4, slowest.length); }
 function render() { if (quality > 0) composer.render(); else renderer.render(scene, cam); }
 function advance(dt) { time += dt; if (mode !== 'pause' && mode !== 'over' && mode !== 'freed') step(dt); else if (mode === 'freed') { S.fin.t += dt; if (rnd() < dt * 22) burst((rnd() - .5) * 8, 5 + rnd() * 2, -rnd() * 8, 1, pick([0xffc6d6, 0xffe2ea]), .7, 1.5, 1.1); sparksStep(dt, 0); poseAhimsaka(hero, { phase: 0, kneel: 1 }, dt); cameraStep(dt); } }
 function loop(t) {
-  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (window.__manual || window.tale?.on) return; const dt = Math.min(.05, raw); if (dt <= 0) return; advance(dt); render(); if (PHONE) { if (mode === 'run') phonePace(raw); return; }
+  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (chores.length && (mode !== 'run' || ++choreT % 8 === 0)) chores.shift()(); if (window.__manual || window.tale?.on) return; const dt = Math.min(.05, raw); if (dt <= 0) return; advance(dt); render(); if (PHONE) { if (mode === 'run' && S.open <= 0) { phonePace(raw); watch(raw); } return; }
   if (mode === 'run' && raw < .2 && ++frames > 90) { slowT = raw > 1 / 28 ? slowT + raw : Math.max(0, slowT - raw * .5); if (slowT > 2.2 && quality > 0) { quality--; slowT = 0; frames = 0; if (quality === 0) renderer.shadowMap.autoUpdate = true, sun.shadow.mapSize.set(1024, 1024), sun.shadow.map?.dispose(), sun.shadow.map = null; resize(); } }
 }
 // ---------- getting ready, in small steps so that taps always work ----------
 const breathe = (ms = 0) => new Promise(r => setTimeout(r, ms));
 /** Lets the graphics card prepare the materials of o on its own time, before anyone needs them. */
 function warm(o) { const was = renderer.getRenderTarget(); if (quality > 0) renderer.setRenderTarget(composer.renderTarget1); const p = renderer.compileAsync(o, cam, scene); renderer.setRenderTarget(was); return p; }
+/** Draws one thing into a single dot, so its shapes and pictures are on the graphics card before the player gets to it. leaf: only that part of it. */
+function prime(o, leaf) {
+  const inside = o.parent === scene, kids = scene.children.map(c => [c, c.visible]), undo = []; for (const [c] of kids) if (!c.isLight) c.visible = false; if (!inside) scene.add(o); o.visible = true;
+  o.traverse(m => { const was = [m.visible, m.frustumCulled, m.count, m.autoUpdate]; undo.push(() => { [m.visible, m.frustumCulled] = was; if (m.isInstancedMesh) m.count = was[2]; if (m.isLOD) m.autoUpdate = was[3]; }); m.frustumCulled = false; if (m.isLOD) m.autoUpdate = false; if (m.isInstancedMesh && !m.count) m.count = 1; m.visible = !leaf || !m.isMesh || m === leaf; });
+  const rt = renderer.getRenderTarget(), size = renderer.getSize(new THREE.Vector2()); if (quality > 0) renderer.setRenderTarget(composer.renderTarget1); else renderer.setViewport(0, 0, 1, 1);
+  renderer.render(scene, cam); renderer.setRenderTarget(rt); renderer.setViewport(0, 0, size.x, size.y); undo.forEach(f => f()); if (!inside) scene.remove(o); for (const [c, v] of kids) c.visible = v;
+}
+// Small jobs done one at a time: every frame behind the opening story and the menu, now and then in a run.
+const chores = []; let choreT = 0;
+function plan() {
+  for (const o of [...scene.children]) if (!o.isLight && o !== sun.target && !o.userData.key) chores.push(() => { if (o.parent === scene) prime(o); });
+  for (const id of Object.keys(POWERS)) chores.push(() => { const o = powerMesh(id); prime(o); (pool['p' + id] ||= []).push(o); });
+  for (const M of [...MAPS, JETAVANA]) { chores.push(() => envFor(M)); for (let v = 0; v < 3; v++) chores.push(() => { const g = makeChunk(M, v), l = []; g.traverse(m => { if (m.isMesh) l.push(m); }); chores.unshift(...l.map(m => () => prime(g, m)), () => (pool['c' + M.id + v] ||= []).push(g)); }); }
+  // a stretch of road can be out up to three times at once, and an animal twice
+  for (let i = 0; i < 2; i++) { for (const M of [...MAPS, JETAVANA]) for (let v = 0; v < 3; v++) chores.push(() => { const g = makeChunk(M, v); prime(g); (pool['c' + M.id + v] ||= []).push(g); }); for (const id of Object.keys(BEASTS)) chores.push(() => { const o = makeBeast(id); prime(o.root); (pool['e' + id] ||= []).push(o); }); }
+}
 async function boot() {
   resize(); await opening; toMenu(); await ready(); kan.root.visible = mother.visible = true; await breathe();
   const seen = new Set(Object.values(world).map(u => u.value).filter(v => v?.isTexture)); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture) seen.add(v); });
   for (const t of seen) { if (t.image) renderer.initTexture(t); await breathe(); }
   await warm(scene); kan.root.visible = mother.visible = false; render(); await breathe();
   up = true; $('run').textContent = 'Run'; requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); }); window.tale?.ready(); if (wanted) start();
-  for (const id of Object.keys(BEASTS)) { const o = makeBeast(id); await warm(o.root); (pool['e' + id] ||= []).push(o); await breathe(30); }
-  await built; for (const id in SHAPES) for (let v = 0; v < SHAPES[id]; v++) { const o = obstacleMesh(id, v); await warm(o); (pool['e' + id + v] ||= []).push(o); await breathe(15); }
+  for (const id of Object.keys(BEASTS)) { const o = makeBeast(id); await warm(o.root); (pool['e' + id] ||= []).push(o); chores.push(() => prime(o.root)); await breathe(30); }
+  await built; plan(); for (const id in SHAPES) for (let v = 0; v < SHAPES[id]; v++) { const o = obstacleMesh(id, v); await warm(o); (pool['e' + id + v] ||= []).push(o); chores.push(() => { if (!o.parent) prime(o); }); await breathe(15); }
 }
 boot();
 // used by test/bot.js
-window.__ahimsaka = { townsfolk, poseAhimsaka, poseBuddha, spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };
+window.__ahimsaka = { chores, slowest, townsfolk, poseAhimsaka, poseBuddha, spawn, monk, get S() { return S; }, get mode() { return mode; }, get ents() { return ents; }, get fingers() { return fingers; }, act, start, gainPower, advance, render, renderer, HINDRANCES, MAPS, JETAVANA, cam, hero, scene, ready, shatter, setQuality(q) { quality = q; resize(); }, LANE };
