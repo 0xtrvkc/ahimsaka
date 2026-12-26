@@ -9,7 +9,7 @@ import { obstacleMesh, KIND, SHAPES, BREAKABLE, SHARDS } from './obstacles.js';
 import { MAPS, JETAVANA, CHUNK, makeChunk } from './maps.js';
 import { opening, built } from './work.js';
 import { audio } from './audio.js';
-import { MONK, GOAL, INTRO, POWERS, HINDRANCES, DEATHS, DEATH_CLOSERS, HIT_LINES, ENDING, WHO, OPENING, SIGHT, PLACETALK, POWERTALK, HINDTALK, HURTTALK, NEARTALK, SMASHTALK, RAGETALK, COUNTTALK, IDLE } from './lore.js';
+import { MONK, GOAL, INTRO, POWERS, HINDRANCES, DEATHS, DEATH_CLOSERS, HIT_LINES, WHO, OPENING, SIGHT, PLACETALK, POWERTALK, HINDTALK, HURTTALK, NEARTALK, SMASHTALK, RAGETALK, COUNTTALK, IDLE } from './lore.js';
 
 const $ = id => document.getElementById(id), damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const LANE = 2.35, MAPLEN = 420, AHEAD = PHONE ? 5 : 6, rnd = Math.random, pick = a => a[Math.floor(rnd() * a.length)];
@@ -186,7 +186,7 @@ function gearUI() { const [one, two] = S.monk ? [GM.bowl, GM.robe] : [G.shield, 
 const ui = {}; const setText = (id, v) => { if (ui[id] !== v) { ui[id] = v; $(id).textContent = v; } };
 const RAGE = 4, FILL = 70; const mult = () => Math.min(5, 1 + Math.floor(S.chain / 25));
 function hud() {
-  const have = S.monk ? S.lotus : S.fingers; setText('fingers', have); setText('ofWhat', S.monk ? 'of 999 lotuses' : 'of 999 fingers'); setText('scoreN', Math.floor(S.score).toLocaleString('en')); setText('mult', mult() > 1 ? `×${mult()}` : ''); const w = (have / GOAL * 100).toFixed(1) + '%'; if (ui.w !== w) $('threadFill').style.width = ui.w = w;
+  const have = S.monk ? S.lotus : S.fingers; setText('fingers', have); setText('ofWhat', S.monk ? 'lotuses' : 'of 999 fingers'); setText('scoreN', Math.floor(S.score).toLocaleString('en')); setText('mult', mult() > 1 ? `×${mult()}` : ''); const w = (S.fingers / GOAL * 100).toFixed(1) + '%'; if (ui.w !== w) $('threadFill').style.width = ui.w = w;
   const act = Object.keys(S.power).filter(k => S.power[k] > 0), key = act.join(); if (ui.pk !== key) { ui.pk = key; $('powers').innerHTML = act.map(k => `<div class="pw" style="color:#${POWERS[k].color.toString(16).padStart(6, '0')}">${POWERS[k].name}<i id="p_${k}"></i></div>`).join(''); }
   for (const k of act) $('p_' + k).style.width = S.power[k] / POWERS[k].time * 100 + '%';
   const ch = S.rage > 0 ? S.rage / RAGE : S.charge, cv = Math.round(ch * 100); if (ui.ch !== cv) { ui.ch = cv; $('rage').style.setProperty('--k', cv + '%'); $('rage').classList.toggle('ready', S.charge >= 1); } const m = mult(); if (m > S.lastMult) { pop('×' + m, '#ffc65c', true); audio.power(); } S.lastMult = m;
@@ -197,11 +197,12 @@ function pop(t, color = '#ffc65c', big) { const p = $('pop'); p.textContent = t;
 function talkStep(dt) {
   S.barkT -= dt; S.idleT -= dt; S.laneT += dt; if (S.dead || S.fin) return;
   const CT = S.monk ? MONK.counts : COUNTTALK, have = S.monk ? S.lotus : S.fingers; while (S.counts < CT.length && have >= CT[S.counts][0]) { const [n, w, t] = CT[S.counts++]; if (n >= 100) { pop(n + (S.monk ? ' lotuses' : ' fingers'), S.monk ? '#fff0c0' : '#ff5a4a', true); audio.gong(); } bark([w, t], true); }
+  if (S.monk && S.lotus >= (S.nextBig ||= 1500)) { pop(S.nextBig.toLocaleString('en') + ' lotuses', '#fff0c0', true); audio.gong(); S.nextBig += 500; }
   const e = S.barkT <= 0 && ents.find(e => !S.seen.has(e.id) && !e.gone && e.d > S.D + 8 && e.d < S.D + 34); if (e) { S.seen.add(e.id); if (!S.monk) bark(pick(SIGHT[e.id] || IDLE)); else if (MONK.sight[e.id]) bark(pick(MONK.sight[e.id])); } else if (S.idleT <= 0) { const ID = S.monk ? MONK.idle : IDLE, L = (S.monk ? MONK.places : PLACETALK)[curMap?.id] || ID; bark(S.talkI++ % 3 === 2 ? pick(ID) : L[(S.talkI * 2 + (S.seed || 0)) % L.length]); }
 }
 function screen(id) { for (const s of ['menu', 'howto', 'over', 'pause']) $(s).hidden = s !== id; }
 let introI = 0; function introStep() { $('intro').textContent = INTRO[introI]; } introStep(); setInterval(() => { if (mode !== 'menu') return; $('intro').style.opacity = 0; setTimeout(() => { introI = (introI + 1) % INTRO.length; introStep(); $('intro').style.opacity = 1; }, 500); }, 6500);
-function bestLine() { const b = store.get('best'); $('best').textContent = b ? `Best score ${b.score.toLocaleString('en')}. Most fingers ${b.fingers}.${b.freed ? ` Set free ${b.freed === 1 ? 'once' : b.freed + ' times'}.` : ''}` : ''; }
+function bestLine() { const b = store.get('best'); $('best').textContent = b ? `Best score ${b.score.toLocaleString('en')}. Most fingers ${b.fingers}.${b.lotus ? ` Most lotuses ${b.lotus.toLocaleString('en')}.` : ''}${b.freed ? ` Set free ${b.freed === 1 ? 'once' : b.freed + ' times'}.` : ''}` : ''; }
 
 function toMenu() { mode = 'menu'; clearWorld(); S = fresh(); S.v = 9; dressed(false); hero.root.rotation.y = 0; monk.root.rotation.y = 0; mother.visible = false; hero.beads.count = 30; curMap = null; $('hud').hidden = true; $('veil').style.opacity = 0; document.body.classList.remove('running', 'opening'); hide($('cap')); $('rage').hidden = true; screen('menu'); bestLine(); gearUI(); fillChunks(); setLook(mapAt(0), 1); for (const i of ['toast', 'place', 'say', 'teach', 'still']) hide($(i)); audio.run(false); }
 function dressed(monk) { dress(hero, monk); document.body.classList.toggle('monk', monk); }
@@ -210,8 +211,8 @@ function start() { audio.init(); if (!up) { wanted = true; $('run').textContent 
 const OPEN = 3.4;
 function pause(v) { if (v && (mode === 'run' || mode === 'fin')) { S.was = mode; mode = 'pause'; screen('pause'); if (PHONE && pace.fps) { $('fps').hidden = false; $('fps').textContent = `Speed ${pace.fps} frames a second, sharpness ${Math.round(sharp / 1.75 * 100)}%`; } audio.suspend(true); $('resume').focus(); } else if (!v && mode === 'pause') { mode = S.was; screen(null); document.activeElement?.blur(); audio.suspend(false); } }
 function results(title, text, freed) {
-  audio.run(false); $('rage').hidden = true; hide($('cap')); $('hud').hidden = true; document.body.classList.remove('running'); $('overTitle').textContent = title; $('overText').textContent = text; $('oF').textContent = S.fingers; $('oLr').hidden = !S.monk; $('oL').textContent = S.lotus; $('oD').textContent = Math.floor(S.D).toLocaleString('en') + ' m'; $('oC').textContent = S.best; $('oS').textContent = Math.floor(S.score).toLocaleString('en');
-  const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }, nb = S.score > b.score; $('newBest').textContent = nb ? 'New best score' : ''; store.set('best', { score: Math.max(b.score, Math.floor(S.score)), fingers: Math.max(b.fingers, S.fingers), freed: b.freed + (freed ? 1 : 0) }); hide($('toast')); hide($('teach')); hide($('place')); hide($('say')); $('pop').className = ''; screen('over'); mode = 'over'; $('again').focus();
+  audio.run(false); $('rage').hidden = true; hide($('cap')); $('hud').hidden = true; document.body.classList.remove('running'); $('overTitle').textContent = title; $('overText').textContent = text; $('oF').textContent = S.fingers; $('oLr').hidden = !S.monk; $('oL').textContent = S.lotus.toLocaleString('en'); $('oD').textContent = Math.floor(S.D).toLocaleString('en') + ' m'; $('oC').textContent = S.best; $('oS').textContent = Math.floor(S.score).toLocaleString('en');
+  const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }, nb = S.score > b.score; $('newBest').textContent = nb ? 'New best score' : ''; store.set('best', { score: Math.max(b.score, Math.floor(S.score)), fingers: Math.max(b.fingers, S.fingers), lotus: Math.max(b.lotus || 0, S.lotus), freed: b.freed + (freed ? 1 : 0) }); hide($('toast')); hide($('teach')); hide($('place')); hide($('say')); $('pop').className = ''; screen('over'); mode = 'over'; $('again').focus();
 }
 
 // ---------- look of the current map ----------
@@ -280,7 +281,7 @@ function gainPower(id) {
   if (id === 'paritta') { S.paritta = true; gearUI(); } else if (id === 'jivaka') { S.gear = 2; gearUI(); } else S.power[id] = p.time;
   if (id === 'iddhi') { const n = 42, len = S.v * (p.time - 1.2); let l = S.lane; for (let i = 0; i < n; i++) { if (i % 7 === 6) l = clamp(l + pick([-1, 1]), -1, 1); fingers.push({ x: l * LANE, y: 5.3, d: S.D + S.v * .75 + len * i / n, w: i * .3 }); } }
 }
-function collect(f) { f.gone = true; const n = S.power.vessantara > 0 ? 2 : 1; if (S.monk) S.lotus = Math.min(GOAL, S.lotus + n); else S.fingers = Math.min(GOAL, S.fingers + n); S.chain++; S.best = Math.max(S.best, S.chain); S.score += 10 * n * mult(); audio.finger(S.chain); if (S.rage <= 0) S.charge = Math.min(1, S.charge + n / FILL); if (S.monk) burst(f.x, f.y, -.1, 6, pick([0xffffff, 0xffe08a, 0xffd0e0]), 2.4, .8, 2); else burst(f.x, f.y, -.1, 9, pick([0xb00010, 0xd8101c, 0x7a0008]), 3, .62, 12); $('fingers').style.setProperty('--b', 1); clearTimeout(ui.ft); ui.ft = setTimeout(() => $('fingers').style.setProperty('--b', 0), 90); if (!S.fin && (S.monk ? S.lotus : S.fingers) >= GOAL) S.monk ? awake() : finale(); }
+function collect(f) { f.gone = true; const n = S.power.vessantara > 0 ? 2 : 1; if (S.monk) S.lotus += n; else S.fingers = Math.min(GOAL, S.fingers + n); S.chain++; S.best = Math.max(S.best, S.chain); S.score += 10 * n * mult(); audio.finger(S.chain); if (S.rage <= 0) S.charge = Math.min(1, S.charge + n / FILL); if (S.monk) burst(f.x, f.y, -.1, 6, pick([0xffffff, 0xffe08a, 0xffd0e0]), 2.4, .8, 2); else burst(f.x, f.y, -.1, 9, pick([0xb00010, 0xd8101c, 0x7a0008]), 3, .62, 12); $('fingers').style.setProperty('--b', 1); clearTimeout(ui.ft); ui.ft = setTimeout(() => $('fingers').style.setProperty('--b', 0), 90); if (!S.monk && !S.fin && S.fingers >= GOAL) finale(); }
 function finale() {
   S.rage = 0; S.paritta = false; gearUI(); $('pop').className = ''; hide($('cap')); $('rage').hidden = true; mode = 'fin'; S.fin = { stage: 0, t: 0, mapFrom: Math.ceil((S.D + 70) / CHUNK) * CHUNK, d0: S.D }; S.hind = null; S.pend = null; S.power = {};
   for (const e of ents) if (e.d > S.D + 16) e.gone = true; for (const f of fingers) if (f.d > S.D + 40) f.gone = true; for (const c of [...chunks]) if (c.d - CHUNK / 2 >= S.fin.mapFrom) { free(c.g, 'c' + c.g.userData.key); chunks.splice(chunks.indexOf(c), 1); } S.nextChunk = Math.min(S.nextChunk, S.fin.mapFrom); fillChunks(); S.rows = []; audio.gong(); say('Nine hundred and ninety-nine. One finger left.', 3800);
@@ -288,22 +289,10 @@ function finale() {
 /** Kneeling is over: the monk gets up and follows, and the run goes on with the same score. */
 function ordain() {
   S.monk = S.fin.mapFrom; S.fin = null; mode = 'run'; S.gear = 2; S.lotus = 0; S.counts = 0; S.charge = 0; S.rage = 0; S.chain = 0; S.lastMult = 1; S.power = {}; S.seen = new Set(); S.hind = null; S.nextHind = S.D + 700; S.shadesFrom = 0; S.rise = 2.4; S.lesson = 2; S.rows = []; S.safe = 0; S.nextRow = S.D + 62; S.row = 20; S.nextPower = 26; S.score += 9990; S.talkI = 0; S.idleT = 6; S.inv = 0; S.lotusD = S.D + S.gap + 2; ui.ch = -1;
-  for (const e of ents) e.gone = true; fingers = []; jewels = []; hero.root.rotation.y = 0; hide($('say')); gearUI(); $('rage').hidden = false; audio.run(true); audio.power(); pop('+9,990', '#fff0c0', true); toast('A new road', 'He took 999 fingers. Now give back 999 kindnesses, one white lotus at a time.'); setTimeout(() => S.monk && mode === 'run' && bark(pick(MONK.opening), true), 2800);
+  for (const e of ents) e.gone = true; fingers = []; jewels = []; hero.root.rotation.y = 0; hide($('say')); gearUI(); $('rage').hidden = false; audio.run(true); audio.power(); pop('+9,990', '#fff0c0', true); toast('A new road', 'Collect white lotuses. This road has no end, so see how far he can go.'); setTimeout(() => S.monk && mode === 'run' && bark(pick(MONK.opening), true), 2800);
   const b = store.get('best') || { score: 0, fingers: 0, freed: 0 }; store.set('best', { ...b, score: Math.max(b.score, Math.floor(S.score)), fingers: GOAL, freed: b.freed + 1 });
 }
-/** The last lotus: everything in the way turns to flowers and he sits down at the Buddha's feet. */
-function awake() {
-  S.rage = 0; S.metta = 0; S.paritta = false; S.power = {}; S.hind = null; S.pend = null; S.rows = []; gearUI(); $('pop').className = ''; hide($('cap')); hide($('teach')); hide($('toast')); $('rage').hidden = true; mode = 'fin'; S.lane = 0; S.slide = 0;
-  S.fin = { stage: 5, t: 0, last: true, mapFrom: Math.ceil((S.D + 70) / CHUNK) * CHUNK, d0: S.D }; for (const e of ents) { e.gone = true; if (e.d < S.D + 40) petals(e.lane * LANE, 1.2, S.D - e.d, 18); } fingers = []; jewels = []; for (const p of powers) scene.remove(p.o); powers = [];
-  for (const c of [...chunks]) if (c.d - CHUNK / 2 >= S.fin.mapFrom) { free(c.g, 'c' + c.g.userData.key); chunks.splice(chunks.indexOf(c), 1); } S.nextChunk = Math.min(S.nextChunk, S.fin.mapFrom); fillChunks(); audio.run(false); audio.gong();
-}
-function lastStep(dt) {
-  const F = S.fin, line = (k, t, s, ms) => { if (F.t > t && !F[k]) { F[k] = 1; say(s, ms); } };
-  line('a', .8, 'Nine hundred and ninety-nine. He has given back every one.', 3400); line('b', 4.6, 'Alone, quiet and awake, he saw that there was nothing left to run after.', 4200);
-  if (F.t > 9.4) { results(...ENDING.arahant, true); mode = 'freed'; } if (rnd() < dt * 26) burst((rnd() - .5) * 8, 5 + rnd() * 2, -rnd() * 8, 1, pick([0xffffff, 0xffe2ea, 0xffd98a]), .7, 1.5, 1.1);
-}
 function finaleStep(dt) {
-  if (S.fin.last) { S.fin.t += dt; return lastStep(dt); }
   const F = S.fin; F.t += dt; const at = (st, t) => { if (F.stage === st && F.t > t) { F.stage++; F.t = 0; return true; } };
   if (at(0, 5)) { say('The first person on the road is his own mother, Mantāṇī.', 4200); mother.visible = true; F.md = S.D + 95; }
   if (at(1, 5.2)) say('A monk steps between them.', 3400);
@@ -324,7 +313,7 @@ function finaleStep(dt) {
 // ---------- step ----------
 function step(dt) {
   const fin = S.fin, stopping = fin && fin.stage >= 4, slow = S.power.samadhi > 0 ? .55 : 1, menu = mode === 'menu';
-  let target = menu ? 9 : S.monk ? Math.min(27, 14.5 + (S.D - S.monk) / 190) : Math.min(29, 14.5 + S.D / 210); S.rise = Math.max(0, S.rise - dt); if (S.hind?.id === 'illwill') target *= 1.18; if (S.power.kanthaka > 0) target = Math.max(target * 1.35, 24); if (fin && !stopping) target = 27; if (stopping) target = fin.stage === 5 ? 0 : 27 * (1 - S.still / 5);
+  let target = menu ? 9 : S.monk ? Math.min(31, 14.5 + Math.min(12.5, (S.D - S.monk) / 190) + Math.max(0, S.D - S.monk - 2400) / 1500) : Math.min(29, 14.5 + S.D / 210); S.rise = Math.max(0, S.rise - dt); if (S.hind?.id === 'illwill') target *= 1.18; if (S.power.kanthaka > 0) target = Math.max(target * 1.35, 24); if (fin && !stopping) target = 27; if (stopping) target = fin.stage === 5 ? 0 : 27 * (1 - S.still / 5);
   if (S.dead) { target = 0; S.dead.t += dt; }
   S.v = damp(S.v, target, S.dead ? 7 : stopping ? 2.2 : 1.6, dt); if (stopping && fin.stage === 5 && S.v < .15) S.v = 0;
   const v = S.v * slow, dz = v * dt; S.D += dz; if (!menu && !S.dead) S.score += dz * (stopping ? 0 : 1);
@@ -378,7 +367,7 @@ function step(dt) {
   for (let i = jewels.length; i--;) { const j = jewels[i], z = S.D - j.d; if (!S.dead && Math.abs(z) < .8 && Math.abs(j.x - S.x) < .9 && S.y < 1.2) { j.gone = true; if (!ride && !fly) { S.chain = 0; S.score = Math.max(0, S.score - 200); audio.mara(); burst(S.x, 1, 0, 14, 0xff3a6a, 4); toast('Craving bites', 'Your chain is broken.', true); } } if (j.gone || z > 7) { jewels.splice(i, 1); continue; } if (n < 60) { dummy.position.set(j.x, .95 + Math.sin(time * 3 + j.d) * .1, z); dummy.rotation.set(0, time * 2, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); jewelMesh.setMatrixAt(n++, dummy.matrix); } } jewelMesh.count = n; jewelMesh.instanceMatrix.needsUpdate = true;
   for (let i = powers.length; i--;) { const p = powers[i], z = S.D - p.d; p.o.position.set(p.x, 1.15 + Math.sin(time * 3) * .12, z); p.o.children[0].rotation.y = time * 2.2; if (!S.dead && Math.abs(z) < .9 && Math.abs(p.x - S.x) < 1.1 && S.y < 2) { p.gone = true; gainPower(p.id); } if (p.gone || z > 3.4) { scene.remove(p.o); p.o.children[1].material.dispose(); p.o.children[0].geometry.dispose(); powers.splice(i, 1); } }
   // the monk. He walks; the distance never closes.
-  let gapT = menu ? 15 : clamp(22 - S.fingers / GOAL * 5 - (ride ? 3 : 0), 14, 22); if (S.monk) gapT = 15.5 - S.lotus / GOAL * 3; if (fin) gapT = fin.stage >= 5 ? 4.6 : fin.stage >= 4 ? lerp(14, 6, S.still / 5) : 14; if (S.dead) gapT = 24;
+  let gapT = menu ? 15 : clamp(22 - S.fingers / GOAL * 5 - (ride ? 3 : 0), 14, 22); if (S.monk) gapT = 15.5 - Math.min(1, S.lotus / GOAL) * 3; if (fin) gapT = fin.stage >= 5 ? 4.6 : fin.stage >= 4 ? lerp(14, 6, S.still / 5) : 14; if (S.dead) gapT = 24;
   S.gap = damp(S.gap, gapT, fin ? 1.1 : .8, dt); const bd = S.D + S.gap, nr = S.rows.find(r => r.d > bd - 1.6); if (nr) { S.bt = nr.safe * LANE; } else if (fin || menu) S.bt = 0;
   S.bx = damp(S.bx, S.bt, 3.4, dt); const over = S.rows.some(r => r.full && Math.abs(r.d - bd) < 5.5); S.by = damp(S.by, over ? 1.55 : 0, 5, dt); const walking = !(fin && fin.stage >= 5);
   monk.root.position.set(S.bx, S.by, -S.gap); aura.position.set(S.bx, S.by + 2.6, -S.gap - 1.4); poseBuddha(monk, time * 4.6, walking); monk.glow.material.opacity = (fin?.stage >= 5 ? .2 : .4) + Math.sin(time * 1.6) * .05; const face = fin && fin.stage >= 5 && fin.t > .8; monk.root.rotation.y = damp(monk.root.rotation.y, face ? Math.PI : 0, 2.4, dt); monk.glow.position.z = face ? .35 * Math.sign(Math.cos(monk.root.rotation.y)) * -1 : -.35;

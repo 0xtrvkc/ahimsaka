@@ -62,11 +62,6 @@ export const DEATH_CLOSERS = [
 ];
 export const HIT_LINES = ['The shield is gone.', 'The bow and quiver are gone.'];
 
-export const ENDING = {
-  // Theragāthā 871 and Dhammapada 173, in our own words
-  arahant: ['The moon, free of cloud', 'Nine hundred and ninety-nine fingers taken. Nine hundred and ninety-nine kindnesses given back. Whoever covers the harm he did with good lights up this world, like the moon when the clouds let go of it.'],
-};
-
 // ---------- the second half: Ahimsaka the monk (MN 86, after his ordination) ----------
 export const MONK = {
   hits: [['His bowl is broken.', '“Bear it, brahmin. Bear it.”'], ['His robe is torn.', 'One more hit like that and he cannot go on.']],
@@ -78,7 +73,7 @@ export const MONK = {
   hurt: [['A', 'It hurts. I will bear it.'], ['A', 'That one, I earned.'], ['V', 'That is for my brother!'], ['V', 'Go back to your forest!'], ['M', 'You could always pick up a sword again.']],
   near: [['A', 'Careful. Careful.'], ['V', 'He did not even shout at us.'], ['M', 'Almost.']],
   idle: [['A', 'He is still ahead. Now I know why.'], ['A', 'I stopped, and now I can keep up.'], ['V', 'Is that... no. It cannot be.'], ['M', 'You miss it. Admit you miss it.'], ['V', 'He is collecting WHAT now?']],
-  counts: [[25, 'A', 'Twenty-five. One for each. Every one.'], [100, 'V', 'He bowed to me. HIM. To ME.'], [250, 'K', 'If I saw him shaved and robed? I would bow to him... That is HIM?'], [400, 'M', 'Come back! We had something!'], [500, 'W', 'He said, “By this truth, may you be well.” Mother and child, both well!'], [700, 'A', 'Seven hundred. This time I feel every one.'], [900, 'V', 'Leave some rice out for him tomorrow.'], [980, 'A', 'I am not counting to be finished.']],
+  counts: [[25, 'A', 'Twenty-five. One for each. Every one.'], [100, 'V', 'He bowed to me. HIM. To ME.'], [250, 'K', 'If I saw him shaved and robed? I would bow to him... That is HIM?'], [400, 'M', 'Come back! We had something!'], [500, 'W', 'He said, “By this truth, may you be well.” Mother and child, both well!'], [700, 'A', 'Seven hundred. This time I feel every one.'], [900, 'V', 'Leave some rice out for him tomorrow.'], [999, 'A', 'As many as the fingers. I am not stopping there.']],
   places: {
     jetavana: [['V', 'A new monk! He looks... familiar.'], ['A', 'So quiet. You can hear the leaves.'], ['V', 'Gold on the ground and nobody picks it up.']],
     savatthi: [['K', 'Guards, stand down. He has no weapon. He has no ANYTHING.'], ['F', 'Fresh mangoes! ...For you? Free.'], ['G', 'We built all those gates for this man?']],
