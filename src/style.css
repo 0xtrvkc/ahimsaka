@@ -87,3 +87,5 @@ body:has(#tale:not(.out))>:is(.screen,#snd){visibility:hidden}
 #taleGo{position:absolute;z-index:2;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));font-size:17px;padding:8px 20px;min-width:112px}#taleGo:disabled{border-color:transparent;background:none;opacity:.75;cursor:default}
 @media (max-height:520px){#tale p{bottom:20px;width:calc(100vw - 320px)}}
 @media (prefers-reduced-motion:reduce){#tale :is(.bg,.who,.blade,.glow,.fog,.walk i,.halo){animation:none}}
+
+.cut{color:#ffc93c}.dodge{color:#ff6a50}#teach.gold{box-shadow:0 0 0 2px var(--gold)}

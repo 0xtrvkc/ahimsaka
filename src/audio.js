@@ -42,6 +42,7 @@ export const audio = {
   hit() { drum(70, .9, .35); noise(.4, .25, 500); },
   slash() { noise(.22, .14, 3200, 'bandpass'); },
   smash() { noise(.45, .22, 1200); drum(120, .4, .15); },
+  clang() { [1, 2.76, 5.4].forEach((k, i) => tone('triangle', 520 * k, .16 / (i + 1), .35 - i * .08)); noise(.18, .06, 4200, 'bandpass'); },
   jump() { noise(.08, .12, 900); }, slide() { noise(.14, .3, 600); },
   mara() { pluck(root, .3, 1.4, 'sawtooth'); pluck(root * 1.06, .3, 1.4, 'sawtooth'); },
   near() { noise(.3, .22, 2400, 'bandpass'); tone('sine', 700, .12, .18, 0, master, 1500); },

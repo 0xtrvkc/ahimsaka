@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Builder, solidMat, canvasTex, world, tinted, ready, flameT, PHONE } from './builder.js';
 import { severedFinger, makeCrow, makeAhimsaka, poseAhimsaka, makeBuddha, poseBuddha, makeMother, makeBeast, poseBeast, townsfolk } from './characters.js';
-import { obstacleMesh, KIND, BREAKABLE, SHARDS } from './obstacles.js';
+import { obstacleMesh, KIND, SHAPES, BREAKABLE, SHARDS } from './obstacles.js';
 import { MAPS, JETAVANA, CHUNK, makeChunk } from './maps.js';
 import { opening, built } from './work.js';
 import { audio } from './audio.js';
@@ -92,6 +92,10 @@ function looseStep(dt, dz) {
 }
 const dangerTex = canvasTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(255,40,20,.95)'); r.addColorStop(1, 'rgba(255,40,10,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
 const dangerMat = new THREE.MeshBasicMaterial({ map: dangerTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, color: new THREE.Color(.8, .22, .14), opacity: .48 }), dangerGeo = new THREE.PlaneGeometry(3, 3.4).rotateX(-Math.PI / 2);
+// Gold light on the road and a sword in the air: this can be cut. Red light: it cannot.
+const cutMat = dangerMat.clone(); cutMat.color.setRGB(1, 1, 1); cutMat.toneMapped = false; cutMat.opacity = .8; cutMat.map = canvasTex(64, 64, c => { const r = c.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(255,214,90,.95)'); r.addColorStop(.55, 'rgba(255,190,40,.7)'); r.addColorStop(1, 'rgba(255,170,20,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
+const cutPic = canvasTex(128, 128, c => { c.translate(64, 64); const g = c.createRadialGradient(0, 0, 8, 0, 0, 64); g.addColorStop(0, 'rgba(40,14,2,.85)'); g.addColorStop(.7, 'rgba(40,14,2,.7)'); g.addColorStop(.74, 'rgba(255,201,60,1)'); g.addColorStop(.84, 'rgba(255,201,60,1)'); g.addColorStop(.88, 'rgba(255,170,40,.35)'); g.addColorStop(1, 'rgba(255,170,40,0)'); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); c.rotate(Math.PI / 4); c.fillStyle = '#fff1c4'; c.beginPath(); c.moveTo(0, -42); c.lineTo(7, -31); c.lineTo(5, 12); c.lineTo(-5, 12); c.lineTo(-7, -31); c.fill(); c.fillStyle = '#ffc93c'; c.fillRect(-14, 12, 28, 6); c.fillRect(-3.5, 18, 7, 16); });
+const cutMarks = Array.from({ length: 9 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cutPic, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.visible = false; s.renderOrder = 5; scene.add(s); return s; }), REACH = () => 6.5 + S.v * .06;
 
 function powerMesh(id) {
   const c = POWERS[id].color, b = new Builder(id.length);
@@ -118,13 +122,16 @@ const mapAt = d => S?.fin && d >= S.fin.mapFrom ? JETAVANA : MAPS[Math.floor(Mat
 function clearWorld() { for (const c of chunks) free(c.g, 'c' + c.g.userData.key); for (const e of ents) freeEnt(e); for (const p of powers) scene.remove(p.o); chunks = []; ents = []; fingers = []; jewels = []; lotuses = []; powers = []; }
 function take(key, make) { const l = pool[key]; const o = l?.length ? l.pop() : make(); scene.add(o.root || o); return o; }
 function free(o, key) { scene.remove(o.root || o); (pool[key] ||= []).push(o); }
-function freeEnt(e) { if (e.patch) free(e.patch, 'patch'); free(e.o, 'e' + e.id); }
+function freeEnt(e) { if (e.patch) free(e.patch, e.cut ? 'cutpatch' : 'patch'); free(e.o, e.key); }
 function fillChunks() { while (S.nextChunk < S.D + CHUNK * AHEAD) { const M = mapAt(S.nextChunk + 1), v = Math.floor(((S.nextChunk / CHUNK) % 3 + 3) % 3), key = M.id + v; chunks.push({ d: S.nextChunk + CHUNK / 2, g: take('c' + key, () => makeChunk(M, v)) }); S.nextChunk += CHUNK; } }
 
 const BEASTS = { elephant: 'elephant', bull: 'bull', tiger: 'tiger', horse: 'horse', hound: 'hound' };
-function spawn(id, lane, d) {
-  const mover = !!BEASTS[id], o = take('e' + id, () => mover ? makeBeast(id) : obstacleMesh(id)), patch = take('patch', () => new THREE.Mesh(dangerGeo, dangerMat));
-  const e = { id, mover, kind: mover ? 'tall' : KIND[id], lane, d, o, patch, depth: mover ? 1.1 : id === 'oxcart' ? .95 : .5 }; const r = o.root || o; r.position.x = lane * LANE; r.rotation.set(0, 0, 0); r.scale.setScalar(1); ents.push(e); return e;
+/** Draws from a list like cards from a shuffled pack: everything turns up, in no fixed order, and never the same thing twice running. */
+const packs = {}; function deal(key, list) { const p = packs[key] ||= { left: [], last: null }; if (!p.left.length) { p.left = list.slice(); for (let i = p.left.length; --i > 0;) { const j = Math.floor(rnd() * (i + 1)); [p.left[i], p.left[j]] = [p.left[j], p.left[i]]; } if (list.length > 1 && p.left.at(-1) === p.last) p.left.unshift(p.left.pop()); } return p.last = p.left.pop(); }
+const choose = (M, kind) => deal(M.id + kind, M[kind]), shapeOf = id => deal(id, Array.from({ length: SHAPES[id] }, (_, i) => i));
+function spawn(id, lane, d, shape) {
+  const mover = !!BEASTS[id], v = mover ? '' : shape ?? shapeOf(id), key = 'e' + id + v, cut = BREAKABLE.has(id), o = take(key, () => mover ? makeBeast(id) : obstacleMesh(id, v)), patch = take(cut ? 'cutpatch' : 'patch', () => new THREE.Mesh(dangerGeo, cut ? cutMat : dangerMat));
+  const e = { key, cut, id, mover, kind: mover ? 'tall' : KIND[id], lane, d, o, patch, depth: mover ? 1.1 : id === 'oxcart' ? .95 : .5 }; const r = o.root || o; r.position.x = lane * LANE; r.rotation.set(0, 0, 0); r.scale.setScalar(1); ents.push(e); return e;
 }
 const JUMP = 9.8, GRAV = 27, AIR = 2 * JUMP / GRAV;
 function lay(lane, d, type) {
@@ -140,13 +147,13 @@ function addRow() {
   let opts = lanes.filter(l => Math.abs(l - S.safe) <= 1 && (!mover || l !== mover.lane) && (!S.pend || l !== S.pend.lane)); if (!opts.length) { S.pend = null; opts = lanes.filter(l => Math.abs(l - S.safe) <= 1 && (!mover || l !== mover.lane)); }
   S.safe = pick(opts.length ? opts : [S.safe]);
   const row = { d, safe: S.safe, full: false }, free = []; let lure = null;
-  if (S.row <= 4) { const kinds = [['tall'], ['low'], ['high'], ['shade']][S.row - 1][0]; S.safe = row.safe = [1, 1, -1, 0][S.row - 1]; const id = kinds === 'shade' ? 'shade' : pick(M[kinds]); if (kinds === 'low' || kinds === 'high') { row.full = true; for (const l of lanes) spawn(id, l, d); lure = [0, kinds]; } else { for (const l of lanes) if (l !== row.safe) spawn(id, l, d); lure = [row.safe, 'line']; } row.teach = kinds; }
-  else if (!mover && !S.pend && rnd() < .13) { row.full = true; const id = pick(M.low); for (const l of lanes) spawn(id, l, d); lure = [pick(lanes), 'low']; }
+  if (S.row <= 5 && LESSONS.some(k => !taught.has(k))) { const kinds = LESSONS[S.row - 1]; if (kinds === 'cut') { row.full = true; for (const l of lanes) spawn('jars', l, d); lure = [0, 'low']; } else { S.safe = row.safe = [1, 1, -1, 0][S.row - 1]; const id = kinds === 'shade' ? 'shade' : choose(M, kinds); if (kinds === 'low' || kinds === 'high') { row.full = true; for (const l of lanes) spawn(id, l, d); lure = [0, kinds]; } else { for (const l of lanes) if (l !== row.safe) spawn(id, l, d); lure = [row.safe, 'line']; } } row.teach = kinds; }
+  else if (!mover && !S.pend && rnd() < .13) { row.full = true; const id = choose(M, 'low'); for (const l of lanes) spawn(id, l, d); lure = [pick(lanes), 'low']; }
   else for (const l of lanes) {
     if (mover?.lane === l) { const e = spawn(M.mover, l, d); e.run = false; continue; }
     if (l === row.safe || S.pend?.lane === l) continue;
     if (rnd() > .62 + hard * .3) { free.push(l); continue; }
-    const q = rnd(), id = q < .36 ? pick(M.low) : q < .62 ? pick(M.high) : (q < .76 && S.D > S.shadesFrom) ? 'shade' : pick(M.tall); spawn(id, l, d);
+    const q = rnd(), id = q < .36 ? choose(M, 'low') : q < .62 ? choose(M, 'high') : (q < .76 && S.D > S.shadesFrom) ? 'shade' : choose(M, 'tall'); spawn(id, l, d);
     if (KIND[id] === 'low' || KIND[id] === 'high') if (!lure || rnd() < .5) lure = [l, KIND[id]];
   }
   if (!lure || rnd() < .12) lure = [free.length && rnd() < .6 ? pick(free) : row.safe, 'line'];
@@ -164,7 +171,7 @@ function toast(t, g, bad) { hide($('place')); const e = $('toast'); e.children[0
 function say(t, ms = 3600) { $('say').textContent = t; show($('say'), ms); }
 function place(M) { hide($('toast')); $('place').innerHTML = ''; $('place').append(M.name); const s = document.createElement('small'); s.textContent = M.sub; $('place').append(s); show($('place'), 2800); }
 const touch = matchMedia('(pointer: coarse)').matches;
-const TEACH = { tall: ['← →', 'Too tall to jump. Follow the lotuses.', 'Swipe'], low: ['↑', 'Jump over it', 'Swipe up'], high: ['↓', 'Slide under it', 'Swipe down'], shade: ['Space', 'Cut through Māra’s shade', 'Tap'] };
+const LESSONS = ['tall', 'low', 'high', 'shade', 'cut'], TEACH = { cut: ['Space', 'Gold light and a sword: cut it! Red light: dodge it.', 'Tap'], tall: ['← →', 'Too tall to jump. Follow the lotuses.', 'Swipe'], low: ['↑', 'Jump over it', 'Swipe up'], high: ['↓', 'Slide under it', 'Swipe down'], shade: ['Space', 'Cut through Māra’s shade', 'Tap'] };
 const G = { shield: '<svg viewBox="0 0 32 32"><title>Shield</title><circle cx="16" cy="16" r="11.5"/><circle cx="16" cy="16" r="3.5"/></svg>', bow: '<svg viewBox="0 0 32 32"><title>Bow and quiver</title><path d="M9 4c17 3 17 21 0 24M9 4v24M4 16h23M22 12l5 4-5 4"/></svg>', cord: '<svg viewBox="0 0 32 32" style="stroke:#ffc65c"><title>Paritta</title><circle cx="16" cy="13" r="8.5"/><path d="M16 21v7M12 28h8"/></svg>' };
 function gearUI() { $('gear').innerHTML = G.shield.replace('<svg', `<svg class="${S.gear > 1 ? '' : 'lost'}"`) + G.bow.replace('<svg', `<svg class="${S.gear > 0 ? '' : 'lost'}"`) + (S.paritta ? G.cord : ''); hero.shield.visible = S.gear > 1; hero.quiver.visible = S.gear > 0; }
 const ui = {}; const setText = (id, v) => { if (ui[id] !== v) { ui[id] = v; $(id).textContent = v; } };
@@ -299,22 +306,24 @@ function step(dt) {
     talkStep(dt);
   } else if (fin && !S.dead) finaleStep(dt);
   if (S.teachRow && S.teachRow.d < S.D - 1) { hide($('teach')); S.teach = null; S.teachRow = null; }
-  const tr = mode === 'run' && S.row < 14 && S.rows.find(r => r.teach && r.d > S.D && r.d < S.D + 26); if (tr && S.teachRow !== tr) { S.teachRow = tr; S.teach = tr.teach; const T = TEACH[tr.teach]; $('teach').children[0].textContent = touch ? T[2] : T[0]; $('teach').children[1].textContent = T[1]; show($('teach')); }
+  const tr = mode === 'run' && S.row < 16 && S.rows.find(r => r.teach && r.d > S.D && r.d < S.D + 26); if (tr && S.teachRow !== tr) { S.teachRow = tr; S.teach = tr.teach; const T = TEACH[tr.teach]; $('teach').children[0].textContent = touch ? T[2] : T[0]; $('teach').children[1].textContent = T[1]; $('teach').classList.toggle('gold', tr.teach === 'cut' || tr.teach === 'shade'); show($('teach')); }
   // obstacles
-  for (let i = ents.length; i--;) {
+  let marks = 0; for (let i = ents.length; i--;) {
     const e = ents[i], r = e.o.root || e.o; if (e.mover) { if (e.d - S.D < 52 && !S.dead) { if (!e.run) { e.run = true; } e.d -= 8 * dt * slow; e.t = (e.t || 0) + dt * 11 * slow; } poseBeast(e.o, e.t || 0); }
     e.z = S.D - e.d; r.position.z = e.z; r.position.y = e.id === 'shade' ? .12 + Math.sin(time * 3 + e.d) * .1 : 0; e.patch.position.set(e.lane * LANE, .03, e.z);
+    if (e.cut && !e.gone && !menu && !S.dead && !fin && e.z < -1 && e.z > -34 && marks < cutMarks.length) { const m = cutMarks[marks++], hot = e.z > -REACH() - 2 && S.lane === e.lane, k = clamp((34 + e.z) / 6, 0, 1); m.visible = true; m.position.set(e.lane * LANE, (e.kind === 'low' ? 1.75 : e.kind === 'high' ? 1.95 : 2.75) + Math.sin(time * 5 + e.d) * .05, e.z + .6); m.material.opacity = k; m.scale.setScalar((hot ? .86 + Math.sin(time * 22) * .1 : .66) * (.7 + k * .3)); }
     if (e.gone || e.z > 4.4) { freeEnt(e); ents.splice(i, 1); continue; }
     if (menu || S.dead || (fin && fin.stage >= 4)) continue; if (S.rage > 0 && e.z < 1 && e.z > -7 - S.v * .1) { smash(e); audio.smash(); S.score += 50 * mult(); continue; }
     if (!e.past && e.z > e.depth + .4) { e.past = true; if (!e.hit && !fly && !ride && S.inv <= 0 && ((S.laneT < .42 && S.laneFrom === e.lane) || (e.mover && Math.abs(S.lane - e.lane) === 1 && rnd() < .5))) { const p = 25 * mult(); S.score += p; pop('Close! +' + p, '#6ff2e4'); audio.near?.(); if (rnd() < .45) bark(pick(NEARTALK)); } }
     const near = Math.abs(S.x - e.lane * LANE) < 1.2;
-    if (S.slashHit > 0 && e.z < .6 && e.z > -6.5 - S.v * .06 && Math.abs(S.lane - e.lane) < .5 && BREAKABLE.has(e.id)) { smash(e); audio.smash(); S.score += 50 * mult(); if (e.id === 'shade') learned('shade'); continue; }
+    if (S.slashHit > 0 && e.z < .6 && e.z > -REACH() && Math.abs(S.lane - e.lane) < .5) { if (e.cut) { smash(e); audio.smash(); S.score += 50 * mult(); pop('+' + 50 * mult(), '#ffc93c'); learned(e.id === 'shade' ? 'shade' : 'cut'); continue; }
+      if (!e.mover && !e.clang && e.z > -4.2) { e.clang = true; audio.clang(); burst(S.x + .3, 1.3, Math.max(e.z + .6, -2.4), 16, 0xfff0b0, 6, .8); if (!calm) shake = Math.max(shake, .14); pop('Too hard to cut', '#ff8a70'); } }
     if (near && Math.abs(e.z) < e.depth + .32) {
       if (ride) { smash(e); audio.smash(); S.score += 50; continue; } if (fly) continue;
       const hit = e.kind === 'low' ? S.y < .55 : e.kind === 'high' ? S.slide <= 0 : true; if (hit && !e.hit) { if (S.inv <= 0) e.hit = true; hurt(e); }
     }
   }
-  S.rows = S.rows.filter(r => r.d > S.D - 4);
+  for (let k = marks; k < cutMarks.length; k++) cutMarks[k].visible = false; S.rows = S.rows.filter(r => r.d > S.D - 4);
   // things to pick up
   const mag = S.power.tanha > 0; let n = 0, nf = 0;
   for (let i = fingers.length; i--;) {
@@ -388,7 +397,7 @@ async function boot() {
   await warm(scene); kan.root.visible = mother.visible = false; render(); await breathe();
   up = true; $('run').textContent = 'Run'; requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); }); window.tale?.ready(); if (wanted) start();
   for (const id of Object.keys(BEASTS)) { const o = makeBeast(id); await warm(o.root); (pool['e' + id] ||= []).push(o); await breathe(30); }
-  await built; for (const id of Object.keys(KIND)) if (!BEASTS[id]) { const o = obstacleMesh(id); await warm(o); (pool['e' + id] ||= []).push(o); await breathe(15); }
+  await built; for (const id in SHAPES) for (let v = 0; v < SHAPES[id]; v++) { const o = obstacleMesh(id, v); await warm(o); (pool['e' + id + v] ||= []).push(o); await breathe(15); }
 }
 boot();
 // used by test/bot.js

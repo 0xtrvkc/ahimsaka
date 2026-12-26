@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder, raise, bodyMat } from './builder.js';
 import { Garden, planted } from './plants.js';
 import { BEAST } from './characters.js';
+import { shapes, STAND } from './shapes.js';
 const TIMBER = 0x7a5636, DARK = 0x4a3222, BAMBOO = 0xa08a4c, STONE = 0xc2b498, SAND = 0xcab38c, BRICK = 0x96543a, IRON = 0x55504e, ROPE = 0xa88c5c, STRAW = 0xc0a05c, GOLD = 0xc79a42, P = Math.PI, S2 = [-1, 1];
 const DYES = [0x8f2a22, 0xc78a22, 0x2c4a6e, 0x7a3350, 0x54602c];
 /** What flies off when it breaks. */
@@ -38,12 +39,16 @@ const DEF = {
   shade: ['shade', b => { for (const s of S2) b.sph(0xff4a2a, [s * .062, 2.01, .245], [.026, .013, .015], [0, 0, s * .35], { glow: 1, boost: 2.6 }); }, 'shade', 'cloth'],
 };
 export const KIND = Object.fromEntries(Object.entries(DEF).map(([k, v]) => [k, v[0]]));
-export const BREAKABLE = new Set(['jars', 'fence', 'manuscripts', 'crates', 'cloth', 'shade']);
-const cache = {};
-/** The shapes of one obstacle, as plain arrays. */
-export function obstacleData(id) { const b = new Builder(id.length * 31 + id.charCodeAt(0)), G = new Garden(b); DEF[id][1](b, G); return { b: b.data(), g: G.data() }; }
-export function prepObstacle(id, d) {
-  if (!cache[id]) { const [, , body, grain] = DEF[id], g = new THREE.Group(); d ||= obstacleData(id); g.add(...[raise(d.b), ...planted(d.g)].filter(Boolean)); if (body) { const m = new THREE.Mesh(BEAST.mesh[body], bodyMat('crowd', { roughness: .92, color: body === 'termite' ? 0xb09a8c : 0xffffff }, { grain, times: [9, 9], bump: 1.5, rim: .5 })); m.castShadow = m.receiveShadow = true; g.add(m); } cache[id] = g; }
-  return cache[id];
+/** Wood, clay, reed and cloth give way to a sword. Stone, iron, fire, shrines and animals do not. */
+export const BREAKABLE = new Set(['jars', 'fence', 'manuscripts', 'crates', 'cloth', 'spears', 'yoke', 'bough', 'shade']);
+const MORE = shapes({ box, rod, lash, sheet, oilLamp }), cache = {};
+/** How many shapes an obstacle comes in. */
+export const SHAPES = Object.fromEntries(Object.keys(DEF).map(id => [id, 1 + (MORE[id]?.length || 0)]));
+/** One shape of one obstacle, as plain arrays. */
+export function obstacleData(id, v = 0) { const b = new Builder(id.length * 31 + id.charCodeAt(0) + v * 97), G = new Garden(b); (v ? MORE[id][v - 1] : DEF[id][1])(b, G); return { b: b.data(), g: G.data() }; }
+export function prepObstacle(id, v = 0, d) {
+  if (!cache[id + v]) { const [, , body, grain] = DEF[id], g = new THREE.Group(); d ||= obstacleData(id, v); g.add(...[raise(d.b), ...planted(d.g)].filter(Boolean)); if (body) { const mat = mats[id] ||= bodyMat('crowd', { roughness: .92, color: body === 'termite' ? 0xb09a8c : 0xffffff }, { grain, times: [9, 9], bump: 1.5, rim: .5 }); for (const [x, z, a, w, h, l] of STAND[id]?.[v] || [[0, 0, 0, 1, 1, 1]]) { const m = new THREE.Mesh(BEAST.mesh[body], mat); m.position.set(x, 0, z); m.rotation.y = a; m.scale.set(w, h, l); m.castShadow = m.receiveShadow = true; g.add(m); } } cache[id + v] = g; }
+  return cache[id + v];
 }
-export const obstacleMesh = id => prepObstacle(id).clone();
+const mats = {};
+export const obstacleMesh = (id, v) => prepObstacle(id, v).clone();
